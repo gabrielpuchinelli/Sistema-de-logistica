@@ -1,7 +1,6 @@
 (function () {
-    const config = window.RMS_SUPABASE_CONFIG || {};
-    const configured = Boolean(config.url && config.anonKey
-        && !config.url.startsWith("COLE_") && !config.anonKey.startsWith("COLE_"));
+    const config = window.LOGGICORE_CONFIG?.supabase;
+    const configured = Boolean(config?.url && config?.anonKey);
     const client = configured
         ? window.supabase.createClient(config.url, config.anonKey)
         : null;

@@ -4,7 +4,46 @@
 
 Este documento registra um processo seguro para testar e publicar alterações do RMSLogis.
 
-O provedor de hospedagem de produção não é determinado pelo código do repositório. Portanto, comandos específicos de Vercel, Netlify, GitHub Pages ou outro serviço não são assumidos aqui.
+## Build por cliente
+
+Vincule o mesmo repositório GitHub a um projeto de hospedagem por cliente, no Cloudflare Pages ou no Vercel. Configure a URL e a chave pública do Supabase daquele cliente, que mantém seus próprios dados, usuários e documentos. Use um Supabase independente para testes e previews.
+
+O comando `npm run build` usa apenas módulos nativos do Node.js 22. O script recria `dist/` a partir de uma lista explícita de arquivos públicos. Documentação, scripts de build e administrativos, migrations, backups e arquivos de ambiente ficam fora dessa lista.
+
+### Configuração de hospedagem
+
+| Campo | Cloudflare Pages | Vercel |
+| --- | --- | --- |
+| Framework Preset | `None` (sem framework) | `Other` |
+| Root Directory | Raiz do repositório | Raiz do repositório |
+| Build Command | `npm run build` | `npm run build` com **Override** |
+| Diretório de saída | `dist` em **Build output directory** | `dist` em **Output Directory**, com **Override** |
+| Node.js | `22.x` na imagem de build v3 | `22.x` em **Node.js Version** |
+
+No Cloudflare, use **Workers & Pages** e crie um projeto **Pages** com integração Git. Selecione a branch de produção e cadastre as variáveis de build em **Settings → Environment variables** para **Production** e **Preview** conforme o uso. Se a imagem do projeto usar outra versão de Node.js, defina `NODE_VERSION` com uma versão 22.x. O Pages pode redirecionar `/dashboard.html` para `/dashboard`. A página permanece no mesmo nível, então seus links e scripts relativos continuam resolvendo na raiz do site. [Integração Git no Cloudflare Pages](https://developers.cloudflare.com/pages/get-started/git-integration/) · [Configuração de build](https://developers.cloudflare.com/pages/configuration/build-configuration/) · [Imagem de build](https://developers.cloudflare.com/pages/configuration/build-image/) · [Rotas estáticas](https://developers.cloudflare.com/pages/configuration/serving-pages/)
+
+No Vercel, configure os campos em **Settings → Build and Deployment** e cadastre as variáveis em **Settings → Environment Variables** para **Production** e **Preview** conforme o uso. [Configuração de builds no Vercel](https://vercel.com/docs/builds/configure-a-build) · [Variáveis de ambiente](https://vercel.com/docs/environment-variables)
+
+### Variáveis da aplicação
+
+Cadastre as oito variáveis por projeto e por ambiente. Insira as cores sem aspas nos painéis de hospedagem. Para o build local, copie `.env.example` para `.env.local` e mantenha as cores entre aspas no arquivo. Variáveis do ambiente do processo têm prioridade sobre o arquivo local.
+
+| Variável obrigatória | Valor |
+| --- | --- |
+| `SUPABASE_URL` | URL HTTPS do projeto Supabase. HTTP é aceito em loopback para testes locais. |
+| `SUPABASE_ANON_KEY` | Chave pública `sb_publishable_…` ou chave `anon` legada do mesmo projeto. |
+| `CLIENT_ID` | Identificador estável em minúsculas, com letras e números, com hífens entre segmentos se necessário. |
+| `CLIENT_NAME` | Nome exibido na interface e nos títulos das páginas. |
+| `CLIENT_LOGO` | URL HTTPS pública, sem credenciais, parâmetros ou fragmentos. Use `rms-logo.svg` para o logotipo RMS já incluído. |
+| `BRAND_PRIMARY` | Cor principal `#RRGGBB`, usada em botões e outros controles. |
+| `BRAND_SECONDARY` | Cor secundária `#RRGGBB`, usada no menu e no painel de login. |
+| `BRAND_ACCENT` | Cor de destaque `#RRGGBB`, usada em estados de foco e destaques. |
+
+Para reproduzir a aparência atual da RMSLogis, use `rmslogis`, `RMSLogis`, `rms-logo.svg` e as cores `#0b6842`, `#00472a` e `#f6c400`, como em [`.env.example`](../.env.example). O login dessa configuração preserva o título “LogiCore”.
+
+`dist/supabase-config.js` publica `window.LOGGICORE_CONFIG` com os grupos `supabase`, `client` e `brand`. Qualquer pessoa pode ler esse arquivo no navegador. Use somente valores públicos. O build rejeita chaves secretas e tokens `service_role`. A validação local verifica o formato dos valores. A associação entre URL e chave deve ser conferida no projeto Supabase antes da publicação. [Chaves de API do Supabase](https://supabase.com/docs/guides/getting-started/api-keys)
+
+Se uma variável obrigatória estiver vazia ou ausente, o build termina com erro e sem uma saída de um cliente anterior. A adoção deste build pela hospedagem atual precisa ser coordenada com o cadastro das variáveis naquele projeto.
 
 ---
 

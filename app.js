@@ -169,7 +169,12 @@ function toast(message, duration = 2800) {
 function renderShell(page) {
     const logo = document.querySelector(".logo");
     if (logo && !logo.querySelector("img")) {
-        logo.innerHTML = '<img src="rms-logo.svg" alt="RMS Logistica">';
+        const client = window.LOGGICORE_CONFIG?.client;
+        const image = document.createElement("img");
+        const name = client?.name || "RMSLogis";
+        image.src = client?.logo || "rms-logo.svg";
+        image.alt = name === "RMSLogis" ? "RMS Logistica" : name;
+        logo.replaceChildren(image);
     }
 
     const menu = document.querySelector(".menu");
@@ -2657,6 +2662,7 @@ async function initializeApp() {
 }
 
 document.addEventListener("DOMContentLoaded", () => {
+    window.RMSUI.applyBrand();
     initializeApp().catch((error) => {
         console.error("Falha ao iniciar o sistema:", error);
         toast("Falha ao conectar ao Supabase. Confira a configuracao do banco.");

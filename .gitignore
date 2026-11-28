@@ -1,0 +1,17 @@
+/dist/
+node_modules/
+.vercel/
+
+.env
+.env.*
+!/.env.example
+supabase-config.js
+supabase-config.local.*
+*.local.js
+*.local.json
+*.pem
+*.key
+*.p12
+*.pfx
+credentials.json
+secrets.json

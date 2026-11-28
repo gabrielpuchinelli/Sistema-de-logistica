@@ -130,7 +130,7 @@ O projeto utiliza uma aplicação web integrada ao Supabase.
 
 O campo "Empresas para as rotas", em Configurações, é a lista de empresas despachantes de uma mesma operação. Cada saída e cada entrada de pacotes é vinculada a uma dessas empresas, e o estoque do galpão é controlado por empresa.
 
-Para atender clientes diferentes, a recomendação é usar um projeto Supabase separado por cliente, com o mesmo código. O sistema não separa clientes diferentes dentro do mesmo banco de dados.
+Cada cliente usa um projeto de hospedagem próprio, no Cloudflare Pages ou no Vercel, e um projeto Supabase independente. Todos usam o mesmo repositório e o mesmo código. Cada projeto Supabase mantém seus próprios dados, usuários e documentos. Veja a [configuração do build por cliente](docs/DEPLOY.md#build-por-cliente).
 
 ## Segurança
 
@@ -170,15 +170,20 @@ Crie ou utilize um projeto no Supabase e configure:
 * Políticas de acesso
 * Configurações da aplicação
 
-### 4. Configure as credenciais
+### 4. Configure o ambiente local
 
-Adicione as configurações necessárias para conexão com o Supabase no arquivo de configuração utilizado pelo projeto.
+Com Node.js 22, copie `.env.example` para `.env.local` e preencha as oito variáveis. O exemplo contém a marca da RMSLogis e um endereço fictício. Para testar login e dados, use a URL e a chave pública de um projeto Supabase independente. Use aspas ao redor das cores no arquivo `.env.local`.
 
-Não envie credenciais privadas para o repositório público.
+No PowerShell, a cópia pode ser feita com `Copy-Item .env.example .env.local`. Em Bash, use `cp .env.example .env.local`.
 
 ### 5. Execute a aplicação
 
-Como o projeto utiliza HTML, CSS e JavaScript, pode ser executado utilizando um servidor local ou serviço de hospedagem compatível com aplicações web estáticas.
+```bash
+npm run build
+python -m http.server 8000 --bind 127.0.0.1 --directory dist
+```
+
+O build lê `.env.local` se o arquivo existir. Variáveis já definidas no ambiente têm prioridade. O segundo comando usa Python 3. No Windows, use `py -3` se o executável estiver disponível por esse nome. Abra `http://127.0.0.1:8000/`. Gere o build de novo ao alterar as variáveis e sirva apenas `dist/`.
 
 ## Fluxo básico da operação
 
