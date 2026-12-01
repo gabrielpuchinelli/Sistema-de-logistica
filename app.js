@@ -379,6 +379,49 @@ function fillCompanySelects() {
     });
 }
 
+function reportCompanyName(value) {
+    // Nomes antigos continuam selecionáveis. Apenas valores vazios ficam sem vínculo.
+    return typeof value === "string" && value.trim() ? value : "";
+}
+
+function reportCompanyValue(company) {
+    return company ? `company:${company}` : "unassigned";
+}
+
+function reportCompanyLabel(company) {
+    if (company === "Sem empresa" || company === "Todas as empresas") return `${company} (empresa)`;
+    return company || "Sem empresa";
+}
+
+function setupReportCompanyFilter(page) {
+    const select = document.querySelector("[data-report-company]");
+    const render = {
+        "relatorio-diario": renderDailyReport,
+        "fechamento-semanal": renderWeek,
+        "fechamento-quinzenal": renderFortnight
+    }[page];
+    if (!select || !render) return;
+
+    const records = page === "fechamento-quinzenal" ? state.routes.concat(state.recebimentos) : state.routes;
+    const companies = [...new Set([
+        ...(state.settings.empresas || []),
+        ...records.map((record) => record.empresa)
+    ].map(reportCompanyName).filter(Boolean))];
+    companies.sort((a, b) => a.localeCompare(b, "pt-BR", { sensitivity: "base" }));
+
+    select.innerHTML = [
+        '<option value="">Todas as empresas</option>',
+        ...companies.map((name) => `<option value="${escapeHtml(reportCompanyValue(name))}">${escapeHtml(reportCompanyLabel(name))}</option>`),
+        '<option value="unassigned">Sem empresa</option>'
+    ].join("");
+    select.addEventListener("change", render);
+}
+
+function reportCompanyFilter() {
+    const selected = document.querySelector("[data-report-company]")?.value;
+    return (record) => !selected || reportCompanyValue(reportCompanyName(record.empresa)) === selected;
+}
+
 function fillRouteSelects() {
     document.querySelectorAll("[data-route-select]").forEach((select) => {
         const openRoutes = state.routes.filter((route) => route.status === "Aberto");
@@ -732,18 +775,24 @@ function weekRange() {
     return { start, end };
 }
 
+function weekGroupKey(route) {
+    return JSON.stringify([route.driverId, reportCompanyName(route.empresa)]);
+}
+
 function weekData() {
     const range = weekRange();
     const compareText = (a, b) => String(a).localeCompare(String(b), "pt-BR", { sensitivity: "base" });
+    const matchesCompany = reportCompanyFilter();
     const routes = state.routes.filter((route) => (
         route.status === "Fechado" && route.data >= range.start && route.data <= range.end
+        && matchesCompany(route)
     ));
 
     const groups = new Map();
     routes.forEach((route) => {
-        const key = `${route.driverId}|${route.empresa || ""}`;
+        const key = weekGroupKey(route);
         const item = groups.get(key) || {
-            key, driverId: route.driverId, empresa: route.empresa || "-", dates: new Set(),
+            key, driverId: route.driverId, empresa: reportCompanyLabel(reportCompanyName(route.empresa)), dates: new Set(),
             saidas: 0, entregues: 0, retornados: 0, total: 0
         };
         item.dates.add(route.data);
@@ -843,7 +892,7 @@ function renderWeek() {
                     <td>${formatDate(route.data)}</td>
                     <td>${escapeHtml(driver?.nome || "Entregador removido")}</td>
                     <td>${pixCell(driver)}</td>
-                    <td>${escapeHtml(route.empresa || "-")}</td>
+                    <td>${escapeHtml(reportCompanyLabel(reportCompanyName(route.empresa)))}</td>
                     <td>${route.saida}</td>
                     <td>${Math.max(0, Number(route.saida || 0) - Number(route.retornados || 0))}</td>
                     <td>${route.retornados || 0}</td>
@@ -891,7 +940,7 @@ function exportWeek() {
     const summaryRows = [
         header(["Nome do entregador", "Tipo da chave Pix", "Chave Pix", "Empresa", ...dailyHeaders, "Total de pacotes", "Pacotes entregues", "Pacotes retornados", "Valor total (R$)"]),
         ...summary.map((item) => {
-            const itemRoutes = detail.filter((route) => `${route.driverId}|${route.empresa || ""}` === item.key);
+            const itemRoutes = detail.filter((route) => weekGroupKey(route) === item.key);
             const dailyPackages = days.map((day) => itemRoutes
                 .filter((route) => route.data === day.date)
                 .reduce((total, route) => total + Number(route.saida || 0), 0));
@@ -1006,14 +1055,17 @@ function renderFortnight() {
 
     const range = fortnightRange();
     const inPeriod = (date) => date >= range.start && date <= range.end;
-    const receipts = state.recebimentos.filter((receipt) => inPeriod(receipt.data));
-    const closedRoutes = state.routes.filter((route) => route.status === "Fechado" && inPeriod(route.data));
-    const paidRoutes = state.routes.filter((route) => (
+    const matchesCompany = reportCompanyFilter();
+    const receipts = state.recebimentos.filter((receipt) => inPeriod(receipt.data) && matchesCompany(receipt));
+    const routes = state.routes.filter(matchesCompany);
+    const closedRoutes = routes.filter((route) => route.status === "Fechado" && inPeriod(route.data));
+    // Pagamentos realizados pertencem à quinzena do pagamento; pendências seguem a data da rota.
+    const paidRoutes = routes.filter((route) => (
         route.status === "Fechado"
         && route.pagamento === "Pago"
         && inPeriod(route.dataPagamento || route.data)
     ));
-    const pendingRoutes = state.routes.filter((route) => (
+    const pendingRoutes = routes.filter((route) => (
         route.status === "Fechado"
         && route.pagamento !== "Pago"
         && inPeriod(route.data)
@@ -1042,7 +1094,7 @@ function renderFortnight() {
 
     const byCompany = new Map();
     receipts.forEach((receipt) => {
-        const company = receipt.empresa || "Empresa nao informada";
+        const company = reportCompanyName(receipt.empresa);
         const item = byCompany.get(company) || { count: 0, total: 0 };
         item.count += 1;
         item.total += Number(receipt.valor || 0);
@@ -1054,7 +1106,7 @@ function renderFortnight() {
     } else {
         tbodyCompanies.innerHTML = [...byCompany.entries()].sort((a, b) => b[1].total - a[1].total).map(([company, item]) => `
             <tr>
-                <td>${escapeHtml(company)}</td>
+                <td>${escapeHtml(reportCompanyLabel(company))}</td>
                 <td>${item.count}</td>
                 <td>${money(item.total)}</td>
             </tr>
@@ -1425,7 +1477,7 @@ function performanceLabel(routes) {
     return percentLabel(summary.delivered, summary.delivered + summary.failed);
 }
 
-function renderPerformance(date) {
+function renderPerformance(date, companyRoutes) {
     if (!document.querySelector("[data-performance]")) return;
 
     const periods = {
@@ -1435,7 +1487,7 @@ function renderPerformance(date) {
     };
 
     for (const [key, { start, end }] of Object.entries(periods)) {
-        const routes = state.routes.filter((route) => route.data >= start && route.data <= end);
+        const routes = companyRoutes.filter((route) => route.data >= start && route.data <= end);
         setText(`[data-performance="${key}"]`, performanceLabel(routes));
     }
 }
@@ -1444,8 +1496,9 @@ function renderDailyReport() {
     const dateInput = document.querySelector("[data-report-date]");
     if (!dateInput) return;
     const date = dateInput.value || today;
-    renderPerformance(date);
-    const routes = state.routes.filter((route) => route.data === date);
+    const companyRoutes = state.routes.filter(reportCompanyFilter());
+    renderPerformance(date, companyRoutes);
+    const routes = companyRoutes.filter((route) => route.data === date);
     const total = summarizeReport(routes);
 
     setText("[data-report-title]", `Relatório diário - ${formatDate(date)}`);
@@ -1464,14 +1517,14 @@ function renderDailyReport() {
 
     const companyBody = document.querySelector("[data-report-company-table]");
     if (companyBody) {
-        const groups = [...groupRoutes(routes, (route) => route.empresa || "Sem empresa").entries()]
+        const groups = [...groupRoutes(routes, (route) => reportCompanyName(route.empresa)).entries()]
             .sort(([a], [b]) => byName(a, b));
         if (!groups.length) {
             renderEmpty(companyBody, 6, "Nenhuma saída registrada nesta data.");
         } else {
             companyBody.innerHTML = groups.map(([name, items]) => `
                 <tr>
-                    <td>${escapeHtml(name)}</td>${reportCells(summarizeReport(items))}
+                    <td>${escapeHtml(reportCompanyLabel(name))}</td>${reportCells(summarizeReport(items))}
                 </tr>
             `).join("");
         }
@@ -1482,7 +1535,7 @@ function renderDailyReport() {
         const groups = [...groupRoutes(routes, (route) => route.driverId).entries()]
             .map(([driverId, items]) => ({
                 name: getDriver(driverId)?.nome || "Entregador removido",
-                companies: [...new Set(items.map((route) => route.empresa).filter(Boolean))].join(", "),
+                companies: [...new Set(items.map((route) => reportCompanyLabel(reportCompanyName(route.empresa))))].join(", "),
                 items
             }))
             .sort((a, b) => byName(a.name, b.name));
@@ -2610,6 +2663,7 @@ function renderPage() {
     if (!ensureLogged(page)) return;
     renderShell(page);
     setupForms();
+    setupReportCompanyFilter(page);
     setupActions();
     fillDriverSelects();
     fillCompanySelects();

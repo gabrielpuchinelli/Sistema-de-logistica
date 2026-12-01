@@ -407,6 +407,15 @@ textarea:focus {
     flex: 1;
 }
 
+.filters:has([data-report-company]) {
+    flex-wrap: wrap;
+}
+
+.filters label:has([data-report-company]) {
+    grid-template-columns: minmax(0, 1fr);
+    min-width: min(100%, 11rem);
+}
+
 .btn,
 button {
     display: inline-flex;
