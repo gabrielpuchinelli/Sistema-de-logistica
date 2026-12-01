@@ -18,16 +18,16 @@ window.RMSUI = (() => {
         rootStyle.setProperty("--azul", brand.primary);
         rootStyle.setProperty("--menu", brand.secondary);
         rootStyle.setProperty("--amarelo", brand.accent);
-        document.title = document.title.replace(/^RMSLogis \| /, () => `${client.name} | `);
+        document.title = document.title.replace(/^LoggiCore \| /, () => `${client.name} | `);
 
-        const loginLogo = document.querySelector(".login-brand .brand-logo");
-        if (loginLogo) {
-            loginLogo.setAttribute("src", client.logo);
-            // A RMSLogis já exibe a marca do produto no título da tela de login.
-            if (client.id !== "rmslogis" || client.name !== "RMSLogis") {
-                loginLogo.alt = `Logo ${client.name}`;
-                setText(".login-brand-copy h1", client.name);
-            }
+        const loginBrand = document.querySelector(".login-brand");
+        if (loginBrand) {
+            const loginLogo = document.createElement("img");
+            loginLogo.className = "brand-logo";
+            loginLogo.src = client.logo;
+            loginLogo.alt = `Logo ${client.name}`;
+            loginBrand.prepend(loginLogo);
+            setText(".login-brand-copy h1", client.loginTitle);
         }
     }
 

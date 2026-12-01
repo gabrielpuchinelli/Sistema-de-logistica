@@ -2,13 +2,35 @@
 
 ## Escopo
 
-Este documento registra um processo seguro para testar e publicar alterações do RMSLogis.
+Este documento descreve o processo de teste e publicação do LoggiCore por unidade.
 
-## Build por cliente
+## Build por unidade
 
-Vincule o mesmo repositório GitHub a um projeto de hospedagem por cliente, no Cloudflare Pages ou no Vercel. Configure a URL e a chave pública do Supabase daquele cliente, que mantém seus próprios dados, usuários e documentos. Use um Supabase independente para testes e previews.
+Vincule o mesmo repositório GitHub a um projeto de hospedagem por unidade, no Cloudflare Pages ou na Vercel. Cada unidade usa a URL e a chave pública de seu próprio projeto Supabase, que mantém seus dados, usuários e documentos. Use um Supabase independente para testes e previews.
 
 O comando `npm run build` usa apenas módulos nativos do Node.js 22. O script recria `dist/` a partir de uma lista explícita de arquivos públicos. Documentação, scripts de build e administrativos, migrations, backups e arquivos de ambiente ficam fora dessa lista.
+
+### Referência de produção da RMSLogis
+
+Configuração confirmada pelo responsável no painel da Vercel em 30/11/2026. Os valores abaixo registram o estado atual do projeto. A configuração para a próxima versão será definida e autorizada separadamente.
+
+| Item | Estado confirmado |
+| --- | --- |
+| Projeto, domínio e plano | `rmslogis`, `rmslogis.vercel.app`, Hobby |
+| Produção | Branch `main`, commit `fe71bc4`, publicado em 19/11/2026 em Production, Ready / Current. Merge da branch `feature/employee-details`. |
+| Preview | Demais branches sem ambiente atribuído |
+| Framework e raiz | Other, `./` |
+| Build, saída, instalação e desenvolvimento | Overrides desativados. Build, saída e instalação no modo automático. |
+| Node.js no painel | 24.x |
+| Automação | Ignored Build Step em Automatic, Prioritize Production Builds habilitado e nenhum Deployment Check configurado. |
+| Infraestrutura e retenção | Build Machine Basic e retenção de 30 dias nas quatro categorias do painel. |
+| Variáveis | Nenhuma cadastrada |
+
+Os commits `ab4ae91` e `8d78a11` falharam em Preview da `feature/multi-client-foundation`. Os logs confirmam a ausência das oito variáveis exigidas na época, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `CLIENT_ID`, `CLIENT_NAME`, `CLIENT_LOGO`, `BRAND_PRIMARY`, `BRAND_SECONDARY` e `BRAND_ACCENT`. O aviso sobre Node.js apareceu nos logs. A falha ocorreu na validação das variáveis. Os deploys antigos ficam como registro do diagnóstico.
+
+A árvore de `fe71bc4` e o código candidato não contêm `vercel.json` ou `vercel.ts`. O commit em produção tem `supabase-config.js` versionado. Na branch candidata, `package.json` declara o comando de build e `engines.node` em `22.x`, que a Vercel pode usar no lugar da versão selecionada no painel. Confirme a versão efetiva no log do próximo build autorizado. O diretório de saída deve ser definido no projeto de destino. [Configuração de projeto](https://vercel.com/docs/project-configuration) · [Versões do Node.js](https://vercel.com/docs/functions/runtimes/node-js/node-js-versions)
+
+O plano Hobby se restringe a uso pessoal, não comercial. Antes de uma implantação destinada à operação comercial, inclusive homologação quando fizer parte desse uso, o titular deve confirmar que o plano ou contrato escolhido permite a atividade. Esta preparação não inclui contratação nem upgrade. [Plano Hobby](https://vercel.com/docs/plans/hobby) · [Termos da Vercel](https://vercel.com/legal/terms)
 
 ### Configuração de hospedagem
 
@@ -26,24 +48,71 @@ No Vercel, configure os campos em **Settings → Build and Deployment** e cadast
 
 ### Variáveis da aplicação
 
-Cadastre as oito variáveis por projeto e por ambiente. Insira as cores sem aspas nos painéis de hospedagem. Para o build local, copie `.env.example` para `.env.local` e mantenha as cores entre aspas no arquivo. Variáveis do ambiente do processo têm prioridade sobre o arquivo local.
+Cadastre as dez variáveis obrigatórias por projeto e por ambiente. Insira as cores sem aspas nos painéis de hospedagem. Para o build local, copie `.env.example` para `.env.local` e mantenha as cores entre aspas. O build usa exclusivamente o ambiente do processo quando recebe qualquer variável da aplicação por ele ou detecta Vercel ou Cloudflare Pages. Fora desses casos, lê a configuração completa em `.env.local`. Mantenha esse arquivo local e fora da publicação.
 
 | Variável obrigatória | Valor |
 | --- | --- |
 | `SUPABASE_URL` | URL HTTPS do projeto Supabase. HTTP é aceito em loopback para testes locais. |
 | `SUPABASE_ANON_KEY` | Chave pública `sb_publishable_…` ou chave `anon` legada do mesmo projeto. |
-| `CLIENT_ID` | Identificador estável em minúsculas, com letras e números, com hífens entre segmentos se necessário. |
+| `EXPECTED_SUPABASE_URL` | URL esperada para o destino, conferida no projeto Supabase da unidade. |
+| `CLIENT_ID` | Identificador estável da implantação, em minúsculas, com letras, números e hífens entre segmentos. |
+| `EXPECTED_CLIENT_ID` | Identificador previsto para o projeto e o ambiente de publicação. |
 | `CLIENT_NAME` | Nome exibido na interface e nos títulos das páginas. |
 | `CLIENT_LOGO` | URL HTTPS pública, sem credenciais, parâmetros ou fragmentos. Use `rms-logo.svg` para o logotipo RMS já incluído. |
 | `BRAND_PRIMARY` | Cor principal `#RRGGBB`, usada em botões e outros controles. |
 | `BRAND_SECONDARY` | Cor secundária `#RRGGBB`, usada no menu e no painel de login. |
 | `BRAND_ACCENT` | Cor de destaque `#RRGGBB`, usada em estados de foco e destaques. |
 
-Para reproduzir a aparência atual da RMSLogis, use `rmslogis`, `RMSLogis`, `rms-logo.svg` e as cores `#0b6842`, `#00472a` e `#f6c400`, como em [`.env.example`](../.env.example). O login dessa configuração preserva o título “LogiCore”.
+Opcionalmente, defina `LOGIN_BRAND_TITLE` para personalizar o título visível do login. O padrão é `CLIENT_NAME`.
 
-`dist/supabase-config.js` publica `window.LOGGICORE_CONFIG` com os grupos `supabase`, `client` e `brand`. Qualquer pessoa pode ler esse arquivo no navegador. Use somente valores públicos. O build rejeita chaves secretas e tokens `service_role`. A validação local verifica o formato dos valores. A associação entre URL e chave deve ser conferida no projeto Supabase antes da publicação. [Chaves de API do Supabase](https://supabase.com/docs/guides/getting-started/api-keys)
+Para reproduzir a aparência atual da RMSLogis, use `rmslogis` em `CLIENT_ID` e `EXPECTED_CLIENT_ID`, `RMSLogis` em `CLIENT_NAME`, `rms-logo.svg` em `CLIENT_LOGO`, as cores `#0b6842`, `#00472a` e `#f6c400` nessa ordem e `LogiCore` em `LOGIN_BRAND_TITLE`. A URL e a chave pública devem vir do projeto de destino.
 
-Se uma variável obrigatória estiver vazia ou ausente, o build termina com erro e sem uma saída de um cliente anterior. A adoção deste build pela hospedagem atual precisa ser coordenada com o cadastro das variáveis naquele projeto.
+`dist/supabase-config.js` publica `window.LOGGICORE_CONFIG` com os grupos `supabase`, `client` e `brand`. Use somente informações públicas nesses campos. O build exige as variáveis obrigatórias, compara a identidade com os valores esperados, rejeita chaves privadas no campo da chave e compara a referência de um JWT `anon` legado quando a URL é `<ref>.supabase.co`. A chave `publishable` é opaca. A validade da chave e a associação com o projeto precisam de conferência no Supabase. Se a validação falhar, o build encerra com erro e remove a saída anterior. [Chaves de API do Supabase](https://supabase.com/docs/guides/getting-started/api-keys)
+
+### Conferência antes da publicação
+
+1. Registre o projeto de hospedagem, o ambiente, o identificador da unidade e a URL Supabase esperados a partir do cadastro da implantação. Use essa referência para preencher as duas variáveis `EXPECTED_*`.
+2. No painel do projeto Supabase esperado, confira a URL e obtenha a chave pública do mesmo projeto. Compare o par com o ambiente de destino na hospedagem. Se todos os valores forem copiados de outro ambiente juntos, o build local terá uma configuração coerente para o destino errado.
+3. Confira `client.id`, `supabase.url` e a chave pública no `supabase-config.js` do artefato destinado à publicação, comparando a chave diretamente com o painel, sem colar o valor em logs ou chamados. Em homologação, confirme login e logout com usuário fictício do projeto esperado.
+
+### Preparação da homologação na Vercel
+
+1. O titular cria um projeto Supabase vazio, por exemplo `loggicore-homolog`, e registra a referência do projeto. A instalação do SQL, a configuração do Auth e a criação das contas fictícias estão no [guia do baseline](../supabase/baseline/README.md). Use duas empresas fictícias e documentos sem dados pessoais. O Cloudflare Pages permanece disponível no guia para uso futuro.
+2. Em uma conta ou equipe Vercel autorizada para o uso previsto, crie um projeto vazio dedicado. Com a CLI já autenticada na equipe correta, `vercel project create loggicore-homolog --scope <equipe>` cria o projeto sem importar o GitHub nem publicar. Mantenha a integração Git desligada para o primeiro deploy manual. [Comandos de projeto da Vercel](https://vercel.com/docs/cli/project)
+3. Em **Settings → Build and Deployment** do novo projeto, selecione Other, raiz `./`, Node.js `22.x`, override de Build Command para `npm run build` e override de Output Directory para `dist`. Deixe a instalação automática.
+4. Em **Settings → Environment Variables**, cadastre as dez variáveis abaixo apenas para Preview se o primeiro deploy for de teste. Se houver posterior aprovação para servir o domínio estável da homologação, cadastre o mesmo conjunto fictício também em Production **desse projeto de homologação**. Na Vercel, Production designa o domínio estável do projeto selecionado. [Ambientes da Vercel](https://vercel.com/docs/deployments/environments)
+5. Pare antes do primeiro deploy. Registre os nomes e identificadores dos projetos, a referência Supabase e a conclusão do baseline. Senhas e chaves administrativas permanecem nas contas do titular.
+
+| Variável | Valor para a homologação |
+| --- | --- |
+| `SUPABASE_URL` | URL HTTPS exibida no projeto Supabase de homologação |
+| `EXPECTED_SUPABASE_URL` | A mesma URL, conferida pela referência de destino |
+| `SUPABASE_ANON_KEY` | Chave pública `sb_publishable_…` do projeto de homologação |
+| `CLIENT_ID` | `loggicore-homolog` |
+| `EXPECTED_CLIENT_ID` | `loggicore-homolog` |
+| `CLIENT_NAME` | `LoggiCore Homologação` |
+| `CLIENT_LOGO` | URL HTTPS pública do logotipo fictício, sem credenciais, consulta ou fragmento |
+| `BRAND_PRIMARY` | `#155E75` |
+| `BRAND_SECONDARY` | `#164E63` |
+| `BRAND_ACCENT` | `#F59E0B` |
+
+### Testes de aceitação em homologação
+
+| Área | Cenário e resultado esperado |
+| --- | --- |
+| Isolamento | Confira a identidade do artefato e os destinos das chamadas de Auth, dados e Storage. Cadastre uma rota e um documento fictícios com marcador de homologação e confirme a persistência no projeto independente após recarregar. Com um segundo projeto descartável, se disponível, confirme que o mesmo login, marcador e arquivo estão ausentes nele. A produção da RMSLogis fica fora dos testes. |
+| Autenticação | Em sessões separadas, execute login válido, senha incorreta, logout e acesso direto sem sessão. Confira os papéis e verifique que o cadastro público e o login anônimo estão desativados. |
+| Permissões | O operador deve acessar Dashboard, Entregadores, Nova Saída e Fechamento. Valide uma saída e seu fechamento fictício pelo fluxo normal. Confira a recusa das páginas administrativas e das operações protegidas de Recebimentos, Funcionários e gravação de Configurações. O admin deve executar os fluxos administrativos com seus próprios privilégios. Registre também quais campos fictícios a RPC `get_driver_details` retorna para cada papel. |
+| Storage | Confirme que `driver-docs` e `employee-docs` são privados. Use um PDF fictício para validar o upload de entregador pelo operador, a leitura do documento via URL assinada pelo admin e a recusa de leitura pelo operador. Para `employee-docs`, confira upload e leitura pelo admin e a recusa para operador. Verifique que a URL direta do objeto exige autorização e que a URL assinada expira após 60 segundos, em uma nova requisição sem cache. |
+| Paginação | Mantenha o limite de resposta em 1.000. Prepare 1.005 rotas fictícias válidas no novo projeto, com IDs únicos e identificáveis. Após recarregar, confira as duas faixas `0–999` e `1000–1999`, a contagem de IDs únicos e a presença dos cinco últimos registros no Histórico. |
+| Publicação e rollback | Compare a identidade e a URL do artefato com o projeto de destino. Depois de dois deploys estáveis autorizados no domínio de homologação, ensaie o retorno ao anterior e confirme que a versão mudou e os registros fictícios continuam no mesmo banco. |
+
+### Publicação controlada na Vercel e rollback
+
+1. Após autorização de commit, registre o SHA aprovado no repositório central. Use uma cópia de trabalho desse SHA sem arquivos de ambiente locais. Execute `npm test` e confira projeto Vercel, equipe, ambiente e referência Supabase. A autorização de publicação é separada do commit e do push.
+2. Após autorização de deploy, faça o primeiro Preview com `vercel deploy --project <id-de-homologacao> --scope <equipe>` e valide sua URL. Se for aprovado um domínio estável nesse projeto, prepare um build com as variáveis do ambiente Production da homologação e valide-o antes de promover. [Destino explícito na CLI](https://vercel.com/docs/cli/global-options) · [Promoção manual](https://vercel.com/docs/deployments/promoting-a-deployment)
+3. Antes de uma futura atualização autorizada da RMSLogis, confirme no painel o deployment **Current** e a elegibilidade do anterior para rollback. Use `fe71bc4` como referência histórica da Etapa 2. Registre os SHAs, as URLs dos deployments, a versão do banco e o domínio. Defina antes da atualização se um merge em `main` poderá promover o build automaticamente.
+4. Se for necessário reverter, selecione o deployment anterior do mesmo projeto no painel e valide o domínio, a identidade, a conexão Supabase e os fluxos essenciais. A Vercel reutiliza o artefato e as variáveis da publicação antiga. Em Hobby, o rollback instantâneo se limita ao deploy anterior elegível. Se ele estiver indisponível, reconstrua a partir do SHA anterior com a configuração compatível daquele projeto. Qualquer recuperação de banco é um procedimento separado. [Instant Rollback](https://vercel.com/docs/instant-rollback) · [Retenção de deployments](https://vercel.com/docs/deployment-retention)
 
 ---
 

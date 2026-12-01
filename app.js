@@ -41,7 +41,7 @@ function makeId() {
 
 const seedData = {
     settings: {
-        empresa: "RMSLogis",
+        empresa: "",
         operador: "Operador 01",
         valorPacote: 1,
         empresas: [],
@@ -168,12 +168,11 @@ function toast(message, duration = 2800) {
 
 function renderShell(page) {
     const logo = document.querySelector(".logo");
-    if (logo && !logo.querySelector("img")) {
-        const client = window.LOGGICORE_CONFIG?.client;
+    const client = window.LOGGICORE_CONFIG?.client;
+    if (logo && client && !logo.querySelector("img")) {
         const image = document.createElement("img");
-        const name = client?.name || "RMSLogis";
-        image.src = client?.logo || "rms-logo.svg";
-        image.alt = name === "RMSLogis" ? "RMS Logistica" : name;
+        image.src = client.logo;
+        image.alt = client.name;
         logo.replaceChildren(image);
     }
 
@@ -2600,7 +2599,8 @@ function exportHistory() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = "historico-rmslogis.xls";
+    const clientId = window.LOGGICORE_CONFIG?.client.id;
+    link.download = clientId ? `historico-${clientId}.xls` : "historico.xls";
     link.click();
     URL.revokeObjectURL(url);
 }

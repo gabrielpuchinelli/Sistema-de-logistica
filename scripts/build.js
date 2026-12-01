@@ -1,5 +1,6 @@
-const { copyFileSync, mkdirSync, rmSync, writeFileSync } = require("node:fs");
+const { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } = require("node:fs");
 const { dirname, join } = require("node:path");
+const { parseEnv } = require("node:util");
 
 const root = join(__dirname, "..");
 const output = join(root, "dist");
@@ -26,16 +27,33 @@ const publicFiles = [
     "app.js"
 ];
 
-function isPublicSupabaseKey(key) {
-    if (/^sb_publishable_[A-Za-z0-9_-]+$/.test(key)) return true;
-    if (!/^[\w-]+\.[\w-]+\.[\w-]+$/.test(key)) return false;
+const requiredVariables = [
+    "SUPABASE_URL", "SUPABASE_ANON_KEY", "CLIENT_ID", "CLIENT_NAME",
+    "CLIENT_LOGO", "BRAND_PRIMARY", "BRAND_SECONDARY", "BRAND_ACCENT",
+    "EXPECTED_CLIENT_ID", "EXPECTED_SUPABASE_URL"
+];
 
-    // A leitura do JWT distingue a chave anon legada da service_role. O Supabase valida a assinatura.
+function validateSupabaseKey(key, url) {
+    if (/^sb_publishable_[A-Za-z0-9_-]+$/.test(key)) return;
+
+    let payload;
     try {
-        const payload = JSON.parse(Buffer.from(key.split(".")[1], "base64url").toString("utf8"));
-        return payload?.role === "anon";
+        const [header, claims, signature, extra] = key.split(".");
+        const decode = (part) => JSON.parse(Buffer.from(part, "base64url").toString("utf8"));
+        if (extra !== undefined || !/^[\w-]+$/.test(header || "") || !/^[\w-]+$/.test(claims || "")
+            || !/^[\w-]{43}$/.test(signature || "") || decode(header)?.alg !== "HS256") throw new Error();
+        payload = decode(claims);
     } catch {
-        return false;
+        // A mensagem abaixo é a mesma para formato inválido e chave privada.
+    }
+    if (payload?.role !== "anon") {
+        throw new Error("SUPABASE_ANON_KEY deve conter uma chave publishable ou um JWT com papel anon.");
+    }
+
+    // Só o Supabase valida a assinatura. A referência do JWT legado detecta trocas de projeto hospedado.
+    const hostedProject = new URL(url).hostname.match(/^([a-z0-9]+)\.supabase\.co\.?$/);
+    if (hostedProject && payload.ref !== hostedProject[1]) {
+        throw new Error("SUPABASE_ANON_KEY tem referência de projeto diferente de SUPABASE_URL.");
     }
 }
 
@@ -57,20 +75,20 @@ function validateUrl(value, variable, allowLocalHttp = false) {
 }
 
 function readConfiguration(env) {
-    const variables = [
-        "SUPABASE_URL", "SUPABASE_ANON_KEY", "CLIENT_ID", "CLIENT_NAME",
-        "CLIENT_LOGO", "BRAND_PRIMARY", "BRAND_SECONDARY", "BRAND_ACCENT"
-    ];
-    const values = Object.fromEntries(variables.map((name) => [name, env[name]?.trim()]));
-    const missing = variables.filter((name) => !values[name]);
+    const values = Object.fromEntries(requiredVariables.map((name) => [name, env[name]?.trim()]));
+    const missing = requiredVariables.filter((name) => !values[name]);
     if (missing.length) throw new Error(`Variáveis obrigatórias ausentes: ${missing.join(", ")}.`);
 
     const url = validateUrl(values.SUPABASE_URL, "SUPABASE_URL", true);
-    if (!isPublicSupabaseKey(values.SUPABASE_ANON_KEY)) {
-        throw new Error("SUPABASE_ANON_KEY deve conter uma chave publishable ou um JWT com papel anon.");
+    if (url !== validateUrl(values.EXPECTED_SUPABASE_URL, "EXPECTED_SUPABASE_URL", true)) {
+        throw new Error("SUPABASE_URL difere de EXPECTED_SUPABASE_URL.");
     }
+    validateSupabaseKey(values.SUPABASE_ANON_KEY, url);
     if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(values.CLIENT_ID)) {
         throw new Error("CLIENT_ID deve usar letras minúsculas, números e hífens entre segmentos.");
+    }
+    if (values.CLIENT_ID !== values.EXPECTED_CLIENT_ID) {
+        throw new Error("CLIENT_ID difere de EXPECTED_CLIENT_ID.");
     }
     for (const name of ["BRAND_PRIMARY", "BRAND_SECONDARY", "BRAND_ACCENT"]) {
         if (!/^#[0-9a-f]{6}$/i.test(values[name])) throw new Error(`${name} deve usar o formato #RRGGBB.`);
@@ -81,23 +99,35 @@ function readConfiguration(env) {
 
     return {
         supabase: { url, anonKey: values.SUPABASE_ANON_KEY },
-        client: { id: values.CLIENT_ID, name: values.CLIENT_NAME, logo },
+        client: {
+            id: values.CLIENT_ID,
+            name: values.CLIENT_NAME,
+            logo,
+            loginTitle: env.LOGIN_BRAND_TITLE?.trim() || values.CLIENT_NAME
+        },
         brand: { primary: values.BRAND_PRIMARY, secondary: values.BRAND_SECONDARY, accent: values.BRAND_ACCENT }
     };
+}
+
+function configurationEnvironment(env) {
+    // Uma fonte por build evita completar uma configuração parcial com dados de outra unidade.
+    if (env.VERCEL === "1" || env.CF_PAGES === "1"
+        || requiredVariables.some((name) => Object.hasOwn(env, name)) || Object.hasOwn(env, "LOGIN_BRAND_TITLE")) {
+        return env;
+    }
+    try {
+        return parseEnv(readFileSync(join(root, ".env.local"), "utf8"));
+    } catch (error) {
+        if (error.code !== "ENOENT") throw error;
+        return env;
+    }
 }
 
 function build() {
     // O diretório gerado começa vazio, inclusive quando a configuração da próxima execução falha.
     rmSync(output, { recursive: true, force: true });
 
-    // O arquivo local preenche apenas variáveis ausentes no ambiente do processo.
-    try {
-        process.loadEnvFile(join(root, ".env.local"));
-    } catch (error) {
-        if (error.code !== "ENOENT") throw error;
-    }
-
-    const config = readConfiguration(process.env);
+    const config = readConfiguration(configurationEnvironment(process.env));
     for (const file of publicFiles) {
         const destination = join(output, file);
         mkdirSync(dirname(destination), { recursive: true });

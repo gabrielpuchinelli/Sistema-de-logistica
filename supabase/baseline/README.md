@@ -4,15 +4,44 @@ Estado: candidato para validação em um projeto Supabase novo. Não executar em
 
 ## Ordem de instalação manual
 
-1. Criar projeto Supabase vazio; conferir que `auth.users`, `storage.buckets` e `storage.objects` existem e que a versão de PostgreSQL é compatível (origem: 17.11). Conferir as extensões disponíveis, sem recriar extensões gerenciadas.
-2. Desativar cadastro público e login anônimo, habilitar provedor de e-mail e manter confirmação de e-mail.
-3. Executar `01_public_schema.sql` como postgres.
-4. Executar `02_auth.sql` antes de criar usuários.
-5. Executar `03_storage.sql`.
-6. Executar uma única vez a migration já existente `../migrations/20261119000000_add_employee_docs.sql` (não é duplicada neste baseline). Verificar se não há outras migrations aplicáveis no repositório.
-7. Executar `04_initial_settings.sql`.
-8. Criar os usuários pelo painel Auth, conferir seus perfis e promover explicitamente somente o administrador autorizado por SQL, pelo UUID do usuário correto.
-9. Validar as tabelas, as funções, as políticas, os buckets privados e os fluxos de admin e operador, incluindo chamadas sem autenticação e permissões de Storage. Testar com dados fictícios. Configurar empresas e tarifas antes de uso real.
+1. No painel Supabase, selecione a organização autorizada e crie um projeto vazio, por exemplo `loggicore-homolog`. Use uma senha de banco exclusiva, guardada no gerenciador de senhas, e anote a referência do projeto. Aguarde a conclusão do provisionamento.
+2. Confirme a referência no painel antes de abrir o **SQL Editor**. Verifique a versão do PostgreSQL, a existência das tabelas gerenciadas e se os objetos da aplicação ainda estão ausentes. A origem do baseline usava PostgreSQL 17.11. Use os serviços e extensões gerenciados do projeto novo.
+
+   ```sql
+   select
+       current_user,
+       current_setting('server_version') as postgres_version,
+       to_regclass('auth.users') as auth_users,
+       to_regclass('storage.buckets') as storage_buckets,
+       to_regclass('storage.objects') as storage_objects,
+       to_regclass('public.app_settings') as app_settings;
+   ```
+
+3. Em **Authentication**, desative cadastro público e login anônimo, habilite o provedor de e-mail e mantenha a confirmação de e-mail. [Configuração do Supabase Auth](https://supabase.com/docs/guides/auth/general-configuration)
+4. No **SQL Editor** da homologação, execute cada arquivo inteiro como `postgres`, em uma consulta separada. Confirme o sucesso de cada passo antes de avançar. Se algum falhar, registre o nome do arquivo e a mensagem e interrompa a sequência.
+
+   1. [01_public_schema.sql](01_public_schema.sql)
+   2. [02_auth.sql](02_auth.sql)
+   3. [03_storage.sql](03_storage.sql)
+   4. [20261119000000_add_employee_docs.sql](../migrations/20261119000000_add_employee_docs.sql), uma única vez
+   5. [04_initial_settings.sql](04_initial_settings.sql)
+
+5. Confira se os buckets `driver-docs` e `employee-docs` estão como privados e se `public.app_settings` contém o registro `system`. Em seguida, crie as contas de teste.
+
+## Contas fictícias de homologação
+
+1. Em **Authentication → Users → Add user**, crie diretamente duas contas com e-mail e senha exclusivos de teste, por exemplo `admin-homolog@loggicore.test` e `operador-homolog@loggicore.test`. Se o painel oferecer confirmação administrativa, use-a para as contas fictícias, mantendo a confirmação de e-mail ativa no projeto. Guarde as senhas localmente. [Gerenciamento de usuários](https://supabase.com/docs/guides/auth/users)
+2. Anote os dois UUIDs no painel. O trigger deve criar ambos os perfis com papel `operador`. Confira os UUIDs e papéis em `public.profiles`. Promova somente a conta fictícia de admin executando o SQL abaixo após substituir o marcador pelo UUID dela. O comando deve devolver uma linha com papel `admin`. Confira em seguida que o segundo perfil continua como `operador`.
+
+   ```sql
+   update public.profiles
+   set role = 'admin'
+   where id = '<UUID_DA_CONTA_ADMIN_DE_HOMOLOGACAO>'::uuid
+     and role = 'operador'
+   returning id, role;
+   ```
+
+3. Depois da primeira publicação autorizada, entre com os dois papéis e execute os [testes de aceitação](../../docs/DEPLOY.md#testes-de-aceitação-em-homologação). Cadastre empresas, tarifas, entregadores, rotas e documentos exclusivamente fictícios.
 
 ## Alterações em relação ao dump
 

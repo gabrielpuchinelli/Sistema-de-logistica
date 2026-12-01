@@ -130,7 +130,7 @@ O projeto utiliza uma aplicação web integrada ao Supabase.
 
 O campo "Empresas para as rotas", em Configurações, é a lista de empresas despachantes de uma mesma operação. Cada saída e cada entrada de pacotes é vinculada a uma dessas empresas, e o estoque do galpão é controlado por empresa.
 
-Cada cliente usa um projeto de hospedagem próprio, no Cloudflare Pages ou no Vercel, e um projeto Supabase independente. Todos usam o mesmo repositório e o mesmo código. Cada projeto Supabase mantém seus próprios dados, usuários e documentos. Veja a [configuração do build por cliente](docs/DEPLOY.md#build-por-cliente).
+Cada unidade licenciada usa um projeto de hospedagem próprio, no Cloudflare Pages ou na Vercel, e um projeto Supabase independente. Todas usam o mesmo repositório e o mesmo código. Cada projeto Supabase mantém seus próprios dados, usuários e documentos. [Configuração do build por unidade](docs/DEPLOY.md#build-por-unidade)
 
 ## Segurança
 
@@ -172,7 +172,7 @@ Crie ou utilize um projeto no Supabase e configure:
 
 ### 4. Configure o ambiente local
 
-Com Node.js 22, copie `.env.example` para `.env.local` e preencha as oito variáveis. O exemplo contém a marca da RMSLogis e um endereço fictício. Para testar login e dados, use a URL e a chave pública de um projeto Supabase independente. Use aspas ao redor das cores no arquivo `.env.local`.
+Com Node.js 22, copie `.env.example` para `.env.local` e preencha as dez variáveis obrigatórias. O exemplo usa uma unidade fictícia. Para testar login e dados, use a URL e a chave pública de um projeto Supabase independente. Use aspas ao redor das cores no arquivo `.env.local`.
 
 No PowerShell, a cópia pode ser feita com `Copy-Item .env.example .env.local`. Em Bash, use `cp .env.example .env.local`.
 
@@ -183,7 +183,9 @@ npm run build
 python -m http.server 8000 --bind 127.0.0.1 --directory dist
 ```
 
-O build lê `.env.local` se o arquivo existir. Variáveis já definidas no ambiente têm prioridade. O segundo comando usa Python 3. No Windows, use `py -3` se o executável estiver disponível por esse nome. Abra `http://127.0.0.1:8000/`. Gere o build de novo ao alterar as variáveis e sirva apenas `dist/`.
+O build usa uma fonte completa de configuração. Em desenvolvimento, use `.env.local` ou forneça todas as variáveis pelo ambiente do processo. O segundo comando usa Python 3. No Windows, use `py -3` se o executável estiver disponível por esse nome. Abra `http://127.0.0.1:8000/`. Gere o build de novo ao alterar as variáveis e sirva apenas `dist/`.
+
+Execute `npm test` para testar o build com configurações fictícias em diretórios temporários. O guia de implantação descreve a conferência de identidade e a preparação da homologação. [Deploy e validação](docs/DEPLOY.md)
 
 ## Fluxo básico da operação
 

@@ -85,7 +85,7 @@ supabase-client.js
 app.js
 ```
 
-`npm run build` gera `dist/supabase-config.js` a partir das variáveis de ambiente. Ele fornece `window.LOGGICORE_CONFIG`, com a conexão pública do Supabase, a identificação do cliente e a marca. O navegador mantém a ordem de carregamento acima. Cada cliente tem um projeto de hospedagem no Cloudflare Pages ou no Vercel e um projeto Supabase independente. O procedimento está em [Deploy e validação](DEPLOY.md#build-por-cliente).
+`npm run build` gera `dist/supabase-config.js` com a conexão pública do Supabase, a identificação e a marca da implantação. O build confere o identificador e a URL fornecidos com os valores esperados para o destino. O navegador lê a configuração pública em `window.LOGGICORE_CONFIG` na ordem acima. Cada unidade licenciada usa um projeto de hospedagem no Cloudflare Pages ou na Vercel e um projeto Supabase independente. [Deploy e validação](DEPLOY.md#build-por-unidade)
 
 `supabase-client.js` publica a API:
 
