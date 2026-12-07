@@ -1558,16 +1558,18 @@ function renderEmployees() {
 
     const list = sortedByName(state.funcionarios || []);
     const active = list.filter((employee) => employee.status === "Ativo");
-    setText("[data-employee-count]", `${list.length} cadastrados`);
+    const status = document.querySelector("[data-employee-status-filter]").value;
+    const visible = status ? list.filter((employee) => employee.status === status) : list;
+    setText("[data-employee-count]", status ? `${visible.length} de ${list.length} cadastrados` : `${list.length} cadastrados`);
     setText('[data-employee-metric="active"]', active.length);
     setText('[data-employee-metric="payroll"]', money(active.reduce((sum, employee) => sum + Number(employee.remuneracao || 0), 0)));
 
-    if (!list.length) {
-        renderEmpty(tbody, 8, "Nenhum funcionário cadastrado.");
+    if (!visible.length) {
+        renderEmpty(tbody, 9, list.length ? "Nenhum funcionário com este status." : "Nenhum funcionário cadastrado.");
         return;
     }
 
-    tbody.innerHTML = list.map((employee) => `
+    tbody.innerHTML = visible.map((employee) => `
         <tr>
             <td>${escapeHtml(employee.nome)}</td>
             <td>${escapeHtml(employee.cpf || "-")}</td>
@@ -1575,11 +1577,12 @@ function renderEmployees() {
             <td>${escapeHtml(employee.vinculo || "-")}</td>
             <td>${formatDate(employee.admissao)}</td>
             <td>${employee.remuneracao == null ? "-" : money(employee.remuneracao)}</td>
-            <td><span class="status ${employee.status === "Ativo" ? "status-ativo" : "status-inativo"}">${escapeHtml(employee.status)}</span></td>
+            <td><span class="status ${employee.status === "Ativo" ? "status-ativo" : "status-inativo"}">${escapeHtml(employee.status || "Sem status")}</span></td>
+            <td>${escapeHtml(formatDate(employee.dataDesligamento))}</td>
             <td class="table-actions">
                 <button class="btn btn-small btn-secondary" data-edit-employee="${escapeHtml(employee.id)}" type="button">Editar</button>
-                <button class="btn btn-small btn-muted" data-toggle-employee="${escapeHtml(employee.id)}" type="button">
-                    ${employee.status === "Ativo" ? "Inativar" : "Ativar"}
+                <button class="btn btn-small btn-muted" data-change-employee-status="${escapeHtml(employee.id)}" type="button">
+                    ${employee.status === "Ativo" ? "Desligar" : "Ativar"}
                 </button>
             </td>
         </tr>
@@ -1629,6 +1632,38 @@ function updateEmployeeSalaryForm(form, employee) {
     }
 }
 
+function updateEmployeeTerminationForm(form) {
+    const id = form.elements.namedItem("employeeId").value;
+    const previous = state.funcionarios.find((employee) => employee.id === id);
+    const status = form.elements.namedItem("status");
+    const inactiveOption = status.querySelector('option[value="Inativo"]');
+    // O status legado continua disponível para cadastros já inativos.
+    inactiveOption.disabled = previous?.status !== "Inativo";
+    inactiveOption.hidden = inactiveOption.disabled;
+    const terminated = status.value === "Desligado";
+    const date = form.elements.namedItem("dataDesligamento");
+    form.querySelector("[data-employee-termination]").hidden = !terminated;
+    form.querySelector("[data-employee-reactivation]").hidden = previous?.status !== "Desligado" || status.value !== "Ativo";
+    date.disabled = !terminated;
+    date.required = terminated;
+    date.min = form.elements.namedItem("admissao").value;
+    date.max = localDate();
+}
+
+function employeeTerminationDateError(date, admissionDate) {
+    if (!date) return "Informe a data de desligamento.";
+    if (!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(date) || date.startsWith("0000-")) {
+        return "Informe uma data de desligamento válida.";
+    }
+    const parsed = new Date(date);
+    if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== date) {
+        return "Informe uma data de desligamento válida.";
+    }
+    if (admissionDate && date < admissionDate) return "A data de desligamento não pode ser anterior à admissão.";
+    if (date > localDate()) return "A data de desligamento não pode ser futura.";
+    return "";
+}
+
 function resetEmployeeForm(employeeForm) {
     employeeForm.reset();
     delete employeeForm.dataset.draftId;
@@ -1638,9 +1673,10 @@ function resetEmployeeForm(employeeForm) {
     employeeForm.querySelector("[data-employee-cancel]").hidden = true;
     updateEmployeeSalaryForm(employeeForm, null);
     updateEmployeeDocumentHints(employeeForm, null);
+    updateEmployeeTerminationForm(employeeForm);
 }
 
-function startEmployeeEdit(employeeForm, employee) {
+function startEmployeeEdit(employeeForm, employee, nextStatus = employee.status || "Ativo") {
     // Limpa arquivos selecionados em outro cadastro antes de preencher a edição.
     employeeForm.reset();
     delete employeeForm.dataset.draftId;
@@ -1649,14 +1685,20 @@ function startEmployeeEdit(employeeForm, employee) {
         "observacao", "remuneracao", "pixTipo", "pixChave"]) {
         employeeForm.elements.namedItem(field).value = employee[field] ?? "";
     }
-    employeeForm.elements.namedItem("status").value = employee.status || "Ativo";
+    employeeForm.elements.namedItem("status").value = nextStatus;
+    // A data histórica só preenche o campo ao editar um desligamento em vigor.
+    if (employee.status === "Desligado") {
+        employeeForm.elements.namedItem("dataDesligamento").value = employee.dataDesligamento || "";
+    }
+    updateEmployeeTerminationForm(employeeForm);
     document.querySelector("[data-employee-form-title]").textContent = "Editar funcionário";
     employeeForm.querySelector("[data-employee-submit]").textContent = "Salvar alterações";
     employeeForm.querySelector("[data-employee-cancel]").hidden = false;
     updateEmployeeSalaryForm(employeeForm, employee);
     updateEmployeeDocumentHints(employeeForm, employee);
     employeeForm.scrollIntoView({ behavior: "smooth", block: "start" });
-    employeeForm.elements.namedItem("nome").focus({ preventScroll: true });
+    const focusField = nextStatus === "Desligado" && employee.status !== "Desligado" ? "dataDesligamento" : "nome";
+    employeeForm.elements.namedItem(focusField).focus({ preventScroll: true });
 }
 
 async function openEmployeeDocument(path) {
@@ -1690,9 +1732,10 @@ async function submitEmployee(event) {
     if (state.role !== "admin" || form.inert) return;
 
     const data = Object.fromEntries(new FormData(form));
-    const { employeeId, novoSalario } = data;
+    const { employeeId, novoSalario, dataDesligamento } = data;
     delete data.employeeId;
     delete data.novoSalario;
+    delete data.dataDesligamento;
     const files = [];
     for (const [kind, field, input, requiredMessage] of EMPLOYEE_DOCUMENT_FIELDS) {
         const fileInput = form.elements.namedItem(input);
@@ -1747,6 +1790,21 @@ async function submitEmployee(event) {
         data.remuneracaoAnterior = data.remuneracao;
         data.remuneracao = salary;
     }
+    if (data.status === "Desligado") {
+        const dateError = employeeTerminationDateError(dataDesligamento, data.admissao);
+        if (dateError) {
+            toast(dateError);
+            form.elements.namedItem("dataDesligamento").focus();
+            return;
+        }
+        if (previous?.status !== "Desligado") {
+            const previousDate = previous?.dataDesligamento
+                ? ` A data anterior (${formatDate(previous.dataDesligamento)}) será substituída.` : "";
+            if (!window.confirm(`Confirmar o desligamento em ${formatDate(dataDesligamento)}?${previousDate}`)) return;
+        }
+        data.dataDesligamento = dataDesligamento;
+    }
+    // Ao reativar, preserva a data anterior como o último desligamento.
     const id = previous?.id || (form.dataset.draftId ||= makeId());
     // Somente os arquivos selecionados substituem caminhos existentes no cadastro.
     const record = { ...previous, ...data, id };
@@ -1784,29 +1842,6 @@ async function submitEmployee(event) {
     } catch {
         // Sem confirmação da gravação, um arquivo novo pode já estar referenciado no banco.
         toast("Não foi possível confirmar a gravação. Recarregue a página antes de tentar novamente.", 8000);
-    } finally {
-        form.inert = false;
-    }
-}
-
-async function toggleEmployeeStatus(form, index) {
-    const previous = state.funcionarios[index];
-    const status = previous.status === "Ativo" ? "Inativo" : "Ativo";
-    const record = { ...previous, status };
-    form.inert = true;
-    try {
-        if (!(await window.rmsSupabase.saveEmployee(record, previous, state.role))) {
-            toast("O cadastro mudou ou está indisponível. Recarregue a página.", 8000);
-            return;
-        }
-        state.funcionarios[index] = record;
-        if (form.elements.namedItem("employeeId").value === record.id) {
-            form.elements.namedItem("status").value = status;
-        }
-        renderEmployees();
-        toast("Status atualizado.");
-    } catch {
-        toast("Não foi possível confirmar a alteração do status. Recarregue a página.", 8000);
     } finally {
         form.inert = false;
     }
@@ -1997,6 +2032,11 @@ function setupForms() {
     const employeeForm = document.querySelector('[data-form="employee"]');
     if (employeeForm) {
         employeeForm.addEventListener("submit", submitEmployee);
+        for (const field of ["status", "admissao"]) {
+            employeeForm.elements.namedItem(field).addEventListener("change", () => updateEmployeeTerminationForm(employeeForm));
+        }
+        document.querySelector("[data-employee-status-filter]").addEventListener("change", renderEmployees);
+        updateEmployeeTerminationForm(employeeForm);
         employeeForm.querySelector("[data-employee-adjustment]").addEventListener("click", () => {
             if (employeeForm.inert || !employeeForm.elements.namedItem("employeeId").value) return;
             setEmployeeAdjustmentOpen(employeeForm, employeeForm.querySelector("#employee-adjustment").hidden);
@@ -2480,12 +2520,12 @@ function setupActions() {
             if (documentField && employee?.[documentField[1]]) openEmployeeDocument(employee[documentField[1]]);
         }
 
-        const toggleEmployeeButton = event.target.closest("[data-toggle-employee]");
-        if (toggleEmployeeButton && state.role === "admin") {
+        const employeeStatusButton = event.target.closest("[data-change-employee-status]");
+        if (employeeStatusButton && state.role === "admin") {
             const form = document.querySelector('[data-form="employee"]');
-            const index = state.funcionarios.findIndex((item) => item.id === toggleEmployeeButton.dataset.toggleEmployee);
-            if (index >= 0 && form && !form.inert) {
-                toggleEmployeeStatus(form, index);
+            const employee = state.funcionarios.find((item) => item.id === employeeStatusButton.dataset.changeEmployeeStatus);
+            if (form && !form.inert && employee) {
+                startEmployeeEdit(form, employee, employee.status === "Ativo" ? "Desligado" : "Ativo");
             }
         }
 

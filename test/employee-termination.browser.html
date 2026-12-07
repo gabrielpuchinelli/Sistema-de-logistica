@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<title>Testes de desligamento de funcionários</title>
+<!-- Abra este arquivo local no Chrome com --allow-file-access-from-files
+     e um perfil descartável. O teste substitui a configuração e a SDK do Supabase
+     antes de carregar a página e grava somente no banco simulado em memória. -->
+<style>body { margin: 0; } iframe { display: block; height: 800px; border: 0; }</style>
+<body>
+<pre id="result">Executando</pre>
+<iframe title="Funcionários" width="1280"></iframe>
+<script>
+const frame = document.querySelector("iframe");
+const checks = [];
+const protectedFields = {
+    docIdentidade: "antigo/identidade.pdf",
+    docResidencia: "antigo/residencia.pdf",
+    docMei: "antigo/mei.pdf",
+    remuneracao: 2500,
+    remuneracaoAnterior: 2000,
+    dataReajuste: "2024-06-01"
+};
+const baseEmployee = { cargo: "Conferente", vinculo: "CLT", admissao: "2024-01-15" };
+const employees = new Map([
+    ["antigo", { ...baseEmployee, ...protectedFields, id: "antigo", nome: "Ativo antigo", cpf: "52998224725", status: "Ativo" }],
+    ["inativo", { ...baseEmployee, id: "inativo", nome: "Inativo antigo", cpf: "11144477735", status: "Inativo" }],
+    ["sem-status", { ...baseEmployee, id: "sem-status", nome: "Sem status antigo" }]
+]);
+const writes = [];
+const employeeReads = [];
+const storageCalls = [];
+const confirmations = [];
+let confirmTermination = true;
+let role = "admin";
+let redirected = false;
+
+function check(condition, message) {
+    if (!condition) throw new Error(message);
+    checks.push(message);
+}
+
+function database() {
+    const auth = {
+        getUser: async () => ({ data: { user: { id: "test-user", email: "test@example.test" } } }),
+        getSession: async () => ({ data: { session: {} } })
+    };
+    const storage = {
+        from: (bucket) => ({
+            async upload(path) { storageCalls.push(["upload", bucket, path]); return {}; },
+            async remove(paths) { storageCalls.push(["remove", bucket, paths]); return {}; },
+            async createSignedUrl(path) {
+                storageCalls.push(["signed", bucket, path]);
+                return { data: { signedUrl: "about:blank" } };
+            }
+        })
+    };
+    return {
+        auth,
+        storage,
+        from(table) {
+            const filters = [];
+            let mode = "select";
+            let value;
+            const query = {
+                select() { return this; },
+                order() { return this; },
+                eq(field, expected) { filters.push([field, String(expected)]); return this; },
+                is(field, expected) { filters.push([field, expected]); return this; },
+                async range() {
+                    if (table !== "employees") return { data: [] };
+                    employeeReads.push(role);
+                    if (role !== "admin") return { error: new Error("Acesso negado") };
+                    return { data: [...employees.values()].map((payload) => ({ payload: structuredClone(payload) })) };
+                },
+                async single() {
+                    if (table === "profiles") return { data: { role } };
+                    if (table === "app_settings") return { data: { payload: {} } };
+                    throw new Error("Consulta inesperada");
+                },
+                insert(rows) { mode = "insert"; value = rows[0]; return this; },
+                update(row) { mode = "update"; value = row; return this; },
+                async maybeSingle() {
+                    if (table !== "employees" || mode === "select") throw new Error("Gravação inesperada");
+                    if (role !== "admin") return { error: new Error("Acesso negado") };
+                    const id = mode === "insert" ? value.id : filters.find(([field]) => field === "id")[1];
+                    writes.push({ id, filters, mode });
+                    const employee = employees.get(id);
+                    if (mode === "update") {
+                        const matches = filters.every(([field, expected]) => {
+                            if (field === "id") return employee?.id === expected;
+                            const actual = employee?.[field.slice("payload->>".length)];
+                            return (actual == null ? null : String(actual)) === expected;
+                        });
+                        if (!matches) return { data: null };
+                    }
+                    employees.set(id, structuredClone(value.payload));
+                    return { data: { id } };
+                }
+            };
+            return query;
+        }
+    };
+}
+
+window.fixture = {
+    database,
+    confirm(message) { confirmations.push(message); return confirmTermination; },
+    redirect() { redirected = true; }
+};
+
+async function until(predicate) {
+    for (let attempts = 0; attempts < 100; attempts++) {
+        if (predicate()) return;
+        await new Promise((resolve) => setTimeout(resolve, 15));
+    }
+    throw new Error("A página não concluiu a operação esperada.");
+}
+
+async function run() {
+    const markup = await (await fetch("../funcionarios.html")).text();
+    const page = markup.replace("<head>", '<head><base href="../">')
+        .replace(/<script src="https:[^"]+"><\/script>\s*<script src="supabase-config\.js"><\/script>/, () => [
+            "<script>",
+            'window.RMS_SUPABASE_CONFIG = { url: "https://supabase.example.test", anonKey: "fixture" };',
+            "window.supabase = { createClient: parent.fixture.database };",
+            "window.confirm = parent.fixture.confirm;",
+            'navigation.addEventListener("navigate", (event) => {',
+            '    if (!event.destination.url.endsWith("/dashboard.html")) return;',
+            "    event.preventDefault(); parent.fixture.redirect();",
+            "});",
+            "</scr" + "ipt>"
+        ].join("\n"));
+    check(!page.includes("supabase-config.js") && !page.includes("cdn.jsdelivr.net"), "A página usa somente serviços simulados");
+    const doc = () => frame.contentDocument;
+    const find = (selector) => doc().querySelector(selector);
+    const form = () => find('[data-form="employee"]');
+    const field = (name) => form().elements.namedItem(name);
+    const date = () => field("dataDesligamento");
+    const filter = () => find("[data-employee-status-filter]");
+    const metric = (name) => find(`[data-employee-metric="${name}"]`).textContent;
+    const rows = () => [...doc().querySelectorAll("[data-edit-employee]")].map((button) => button.dataset.editEmployee);
+    const click = (attribute, id) => find(`[data-${attribute}="${id}"]`).click();
+    const change = (input, value) => {
+        input.value = value;
+        input.dispatchEvent(new frame.contentWindow.Event("change", { bubbles: true }));
+    };
+    const mount = async () => {
+        const loaded = new Promise((resolve) => frame.addEventListener("load", resolve, { once: true }));
+        frame.srcdoc = page;
+        await loaded;
+    };
+    const save = async () => {
+        const before = writes.length;
+        form().requestSubmit();
+        await until(() => writes.length > before && !form().inert);
+    };
+    await mount();
+    await until(() => rows().length === 3);
+    check(date().disabled && find("[data-employee-termination]").hidden, "Cadastro inicia ativo com o campo de data oculto");
+    field("nome").value = "Novo cadastro";
+    field("cpf").value = "12345678909";
+    field("cargo").value = "Ajudante";
+    field("remuneracao").value = "1500";
+    for (const name of ["arquivoIdentidade", "arquivoResidencia"]) {
+        const files = new frame.contentWindow.DataTransfer();
+        files.items.add(new frame.contentWindow.File(["%PDF-1.4"], "ficticio.pdf", { type: "application/pdf" }));
+        field(name).files = files.files;
+    }
+    await save();
+    const created = [...employees.values()].find((employee) => employee.nome === "Novo cadastro");
+    check(created.status === "Ativo" && !created.dataDesligamento && storageCalls.length === 2, "Cadastra ativo com os documentos obrigatórios e sem data");
+    check(metric("active") === "2" && metric("payroll").includes("4.000,00"), "Soma a remuneração dos ativos");
+    click("change-employee-status", "antigo");
+    check(date().required && !date().disabled && !date().value && date().min === "2024-01-15", "A ação Desligar abre o campo obrigatório, sem sugerir data");
+    const beforeRejections = writes.length;
+    form().requestSubmit();
+    check(date().validity.valueMissing && writes.length === beforeRejections, "Bloqueia desligamento sem data");
+    date().value = "2024-01-14";
+    form().requestSubmit();
+    check(date().validity.rangeUnderflow && writes.length === beforeRejections, "Bloqueia data anterior à admissão");
+    date().value = "2999-01-01";
+    form().requestSubmit();
+    check(date().validity.rangeOverflow && writes.length === beforeRejections, "Bloqueia data futura");
+    check(frame.contentWindow.employeeTerminationDateError("2024-02-30", "").includes("válida"), "Rejeita data inexistente no calendário");
+    check(!frame.contentWindow.employeeTerminationDateError(date().max, ""), "Aceita a data de hoje sem admissão informada");
+    date().value = "2024-01-15";
+    confirmTermination = false;
+    form().requestSubmit();
+    check(confirmations.length === 1 && writes.length === beforeRejections, "Cancelar a confirmação deixa o cadastro intacto");
+    confirmTermination = true;
+    await save();
+    const afterTermination = employees.get("antigo");
+    check(afterTermination.status === "Desligado" && afterTermination.dataDesligamento === "2024-01-15", "Persiste desligamento confirmado na data da admissão");
+    check(Object.entries(protectedFields).every(([key, value]) => afterTermination[key] === value)
+        && storageCalls.length === 2, "Preserva anexos, salário e dados do reajuste sem alterar o Storage");
+    const filters = new Map(writes.at(-1).filters);
+    check(filters.get("payload->>dataDesligamento") === null && filters.get("payload->>status") === "Ativo"
+        && filters.get("payload->>admissao") === "2024-01-15", "Compara status, data legada e admissão na gravação");
+    check(metric("active") === "1" && metric("payroll").includes("1.500,00"), "Exclui o desligado dos indicadores de ativos");
+    await mount();
+    await until(() => rows().length === 4);
+    check(find('[data-edit-employee="antigo"]').closest("tr").textContent.includes("15/01/2024"), "Recarrega o status e exibe a data persistida");
+    for (const [status, expected] of [["Ativo", [created.id]], ["Inativo", ["inativo"]], ["Desligado", ["antigo"]], ["", [created.id, "inativo", "antigo", "sem-status"]]]) {
+        change(filter(), status);
+        check(JSON.stringify(rows().sort()) === JSON.stringify(expected.sort()), `Filtro ${status || "Todos"}`);
+    }
+    click("edit-employee", "inativo");
+    check(field("status").value === "Inativo" && date().disabled, "Edita cadastro inativo legado sem exigir data");
+    await save();
+    check(employees.get("inativo").status === "Inativo" && !employees.get("inativo").dataDesligamento, "Mantém o status legado ao editar");
+    click("edit-employee", "antigo");
+    check(date().value === "2024-01-15" && !find('[data-open-employee-doc="identidade"]').hidden
+        && find("[data-employee-last-adjustment]").textContent.includes("01/06/2024"), "Reabre a data, o documento e o último reajuste na edição");
+    employees.get("antigo").dataDesligamento = "2024-01-16";
+    date().value = "2024-01-17";
+    await save();
+    check(employees.get("antigo").dataDesligamento === "2024-01-16", "Recusa uma edição quando outra sessão já salvou nova data");
+    await mount();
+    await until(() => rows().length === 4);
+    click("edit-employee", "antigo");
+    date().value = "2024-01-17";
+    await save();
+    check(employees.get("antigo").dataDesligamento === "2024-01-17" && confirmations.length === 2, "Permite corrigir a data sem registrar outro desligamento");
+    click("change-employee-status", "antigo");
+    check(date().disabled && !find("[data-employee-reactivation]").hidden, "Explica a preservação da data ao reativar");
+    await save();
+    check(employees.get("antigo").status === "Ativo" && employees.get("antigo").dataDesligamento === "2024-01-17", "Reativa e mantém a data do último desligamento");
+    click("change-employee-status", "antigo");
+    check(!date().value && date().required, "Um novo desligamento exige uma nova data informada");
+    date().value = "2024-01-18";
+    confirmTermination = false;
+    form().requestSubmit();
+    check(confirmations.at(-1).includes("17/01/2024")
+        && employees.get("antigo").dataDesligamento === "2024-01-17", "Avisa antes de substituir a data anterior e a mantém ao cancelar");
+
+    for (const width of [360, 768, 1280]) {
+        frame.width = width;
+        doc().documentElement.getBoundingClientRect();
+        check(doc().documentElement.scrollWidth <= width
+            && date().getBoundingClientRect().right <= width
+            && filter().getBoundingClientRect().right <= width,
+        `Controles utilizáveis sem rolagem da página em ${width}px`);
+    }
+    const beforeOperator = writes.length;
+    await frame.contentWindow.rmsSupabase.saveEmployee(created, created, "operador").then(
+        () => { throw new Error("Cliente aceitou escrita de operador"); },
+        (error) => check(error.message.includes("administrativo"), "Camada Supabase recusa a operação com papel operador")
+    );
+    role = "operador";
+    await mount();
+    await until(() => redirected);
+    check(writes.length === beforeOperator && !employeeReads.includes("operador") && !rows().length, "Operador é redirecionado sem consultar ou editar funcionários");
+}
+
+run().then(() => {
+    document.body.dataset.result = "pass";
+    document.querySelector("#result").textContent = checks.join("\n");
+}, (error) => {
+    document.body.dataset.result = "fail";
+    document.querySelector("#result").textContent = [...checks, error.stack].join("\n");
+});
+</script>
+</body>
+</html>
