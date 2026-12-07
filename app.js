@@ -171,7 +171,7 @@ function renderShell(page) {
     const client = window.LOGGICORE_CONFIG?.client;
     if (logo && client && !logo.querySelector("img")) {
         const image = document.createElement("img");
-        image.src = client.logo;
+        image.src = client.headerLogo || client.logo;
         image.alt = client.name;
         logo.replaceChildren(image);
     }

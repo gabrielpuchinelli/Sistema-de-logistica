@@ -65,6 +65,25 @@ Cadastre as dez variáveis obrigatórias por projeto e por ambiente. Insira as c
 
 Opcionalmente, defina `LOGIN_BRAND_TITLE` para personalizar o título visível do login. O padrão é `CLIENT_NAME`.
 
+### Identidade LoggiCore
+
+Os arquivos da marca ficam em `assets/brand/loggicore/`. Use os caminhos aprovados abaixo para incluir as imagens no próprio build. URLs de imagem externas continuam aceitas em HTTPS sem parâmetros, fragmentos ou credenciais.
+
+| Variável | Valor LoggiCore |
+| --- | --- |
+| `CLIENT_NAME` | `LoggiCore` |
+| `CLIENT_SUBTITLE` | `Sistema de Gestão Logística` |
+| `CLIENT_LOGO` | `assets/brand/loggicore/logo.png` |
+| `CLIENT_HEADER_LOGO` | `assets/brand/loggicore/logo-horizontal.png` |
+| `CLIENT_FAVICON` | `assets/brand/loggicore/favicon.png` |
+| `BRAND_PRIMARY` | `#2563EB` |
+| `BRAND_SECONDARY` | `#0F172A` |
+| `BRAND_ACCENT` | `#06B6D4` |
+| `BRAND_BACKGROUND` | `#F1F5F9` |
+| `BRAND_FONT` | `Inter` |
+
+Para o login LoggiCore, mantenha `LOGIN_BRAND_TITLE` vazio ou use `LoggiCore`. O build publica as imagens locais selecionadas e inclui a fonte local somente quando configurada. A cor de fundo opcional ativa a apresentação personalizada. Sem as opções adicionais, o layout, a tipografia e a configuração visual anteriores continuam disponíveis.
+
 Para reproduzir a aparência atual da RMSLogis, use `rmslogis` em `CLIENT_ID` e `EXPECTED_CLIENT_ID`, `RMSLogis` em `CLIENT_NAME`, `rms-logo.svg` em `CLIENT_LOGO`, as cores `#0b6842`, `#00472a` e `#f6c400` nessa ordem e `LogiCore` em `LOGIN_BRAND_TITLE`. A URL e a chave pública devem vir do projeto de destino.
 
 `dist/supabase-config.js` publica `window.LOGGICORE_CONFIG` com os grupos `supabase`, `client` e `brand`. Use somente informações públicas nesses campos. O build exige as variáveis obrigatórias, compara a identidade com os valores esperados, rejeita chaves privadas no campo da chave e compara a referência de um JWT `anon` legado quando a URL é `<ref>.supabase.co`. A chave `publishable` é opaca. A validade da chave e a associação com o projeto precisam de conferência no Supabase. Se a validação falhar, o build encerra com erro e remove a saída anterior. [Chaves de API do Supabase](https://supabase.com/docs/guides/getting-started/api-keys)

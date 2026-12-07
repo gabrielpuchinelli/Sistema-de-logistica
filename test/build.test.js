@@ -202,3 +202,41 @@ test("confere a identidade prevista, a validade dos valores e a referência do J
     const result = build(directory, { ...env, SUPABASE_ANON_KEY: legacyKey("unidadea") });
     assert.equal(result.status, 0, result.stderr);
 });
+
+test("inclui somente os ativos locais da identidade selecionada", (t) => {
+    const directory = fixture(t);
+    const logo = "assets/brand/loggicore/logo.png";
+    const header = "assets/brand/loggicore/logo-horizontal.png";
+    const favicon = "assets/brand/loggicore/favicon.png";
+    const brandFiles = [logo, header, favicon, "assets/fonts/InterVariable.woff2", "assets/fonts/Inter-OFL.txt"];
+    for (const file of brandFiles) {
+        const target = join(directory, file);
+        mkdirSync(dirname(target), { recursive: true });
+        copyFileSync(join(root, file), target);
+    }
+
+    const env = {
+        ...configuration("cliente02"),
+        CLIENT_NAME: "LoggiCore",
+        CLIENT_SUBTITLE: "Sistema de Gestão Logística",
+        CLIENT_LOGO: logo,
+        CLIENT_HEADER_LOGO: header,
+        CLIENT_FAVICON: favicon,
+        BRAND_BACKGROUND: "#F1F5F9",
+        BRAND_FONT: "Inter"
+    };
+    const result = build(directory, env);
+    assert.equal(result.status, 0, result.stderr);
+    const config = artifact(directory);
+    assert.equal(config.client.subtitle, env.CLIENT_SUBTITLE);
+    assert.equal(config.client.headerLogo, header);
+    assert.equal(config.client.favicon, favicon);
+    assert.equal(config.brand.background, env.BRAND_BACKGROUND);
+    assert.equal(config.brand.font, env.BRAND_FONT);
+    for (const file of brandFiles) assert.ok(existsSync(join(directory, "dist", file)), file);
+
+    assert.equal(build(directory, { ...env, CLIENT_FAVICON: "../.env.local" }).status, 1);
+    const next = build(directory, configuration("unidadeb"));
+    assert.equal(next.status, 0, next.stderr);
+    for (const file of brandFiles) assert.ok(!existsSync(join(directory, "dist", file)), file);
+});

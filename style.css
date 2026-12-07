@@ -24,7 +24,7 @@ body {
     min-height: 100vh;
     color: var(--texto);
     background: var(--fundo);
-    font-family: Arial, Helvetica, sans-serif;
+    font-family: var(--fonte, Arial, Helvetica, sans-serif);
 }
 
 button,
@@ -946,5 +946,173 @@ td {
 
     .cards {
         grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+}
+
+
+@font-face {
+    font-family: Inter;
+    src: url("assets/fonts/InterVariable.woff2") format("woff2");
+    font-style: normal;
+    font-weight: 100 900;
+    font-display: swap;
+}
+
+/* A variante personalizada é ativada pela cor de fundo configurada para a unidade. */
+:root[data-brand-theme="custom"] {
+    --azul-escuro: color-mix(in srgb, var(--azul) 82%, black);
+    --texto: var(--menu);
+    --texto-suave: color-mix(in srgb, var(--menu) 72%, white);
+    --borda: color-mix(in srgb, var(--menu) 17%, white);
+    --fundo-neutro: #e2e8f0;
+    --sombra: 0 10px 30px color-mix(in srgb, var(--menu) 10%, transparent);
+}
+
+[data-brand-theme="custom"] .login-page {
+    background: var(--fundo);
+}
+
+[data-brand-theme="custom"] .login-shell {
+    border-color: var(--borda);
+    border-radius: 18px;
+    box-shadow: var(--sombra);
+}
+
+[data-brand-theme="custom"] .login-brand {
+    justify-content: center;
+    align-items: center;
+    gap: 20px;
+    color: var(--texto);
+    background: color-mix(in srgb, var(--fundo) 80%, white);
+    border-inline-end: 1px solid var(--borda);
+    text-align: center;
+}
+
+[data-brand-theme="custom"] .brand-logo {
+    margin: 0;
+}
+
+[data-brand-theme="custom"] .login-brand h1,
+[data-brand-theme="custom"] .login-brand-copy span {
+    color: var(--texto);
+}
+
+.login-brand-with-wordmark .login-brand-copy {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+[data-brand-theme="custom"] .login-form-heading span {
+    color: var(--azul);
+}
+
+[data-brand-theme="custom"] .login input {
+    background: var(--fundo);
+}
+
+[data-brand-theme="custom"] .login button {
+    background: var(--azul);
+}
+
+[data-brand-theme="custom"] .login button:hover {
+    background: var(--azul-escuro);
+}
+
+[data-brand-theme="custom"] :is(input, select, textarea):focus {
+    border-color: var(--azul);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--azul) 20%, transparent);
+}
+
+/* A cor aplicada pelo build aparece na primeira renderização dos botões. */
+[data-brand-theme="custom"] :is(button, .btn) {
+    transition-property: transform;
+}
+
+[data-brand-theme="custom"] :is(button, .btn):focus-visible {
+    outline: 2px solid var(--azul);
+    outline-offset: 3px;
+}
+
+[data-brand-theme="custom"] .sidebar .logo,
+.topbar-brand {
+    padding: 10px;
+    background: var(--branco);
+    border-radius: 8px;
+}
+
+.topbar-brand {
+    display: none;
+}
+
+[data-brand-theme="custom"] .topbar {
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--borda);
+}
+
+[data-brand-theme="custom"] .menu :is(a, [data-logout]) {
+    color: var(--fundo);
+}
+
+[data-brand-theme="custom"] .menu :is(a:hover, a.active, [data-logout]:hover) {
+    color: var(--branco);
+    background: color-mix(in srgb, var(--amarelo) 17%, var(--menu));
+}
+
+[data-brand-theme="custom"] .menu :is(a, [data-logout]):focus-visible {
+    outline: 2px solid var(--amarelo);
+    outline-offset: 2px;
+}
+
+[data-brand-theme="custom"] .btn-secondary {
+    color: var(--menu);
+}
+
+[data-brand-theme="custom"] .btn-secondary:hover {
+    background: color-mix(in srgb, var(--amarelo) 87%, white);
+}
+
+[data-brand-theme="custom"] .btn-muted {
+    background: var(--fundo-neutro);
+}
+
+[data-brand-theme="custom"] .btn-muted:hover {
+    background: color-mix(in srgb, var(--fundo-neutro) 90%, var(--menu));
+}
+
+[data-brand-theme="custom"] :is(output, .resumo-item) {
+    background: var(--fundo);
+}
+
+[data-brand-theme="custom"] .cards .card:nth-child(4n) {
+    border-top-color: var(--azul);
+}
+
+[data-brand-theme="custom"] .tabela-container tbody tr:nth-child(even),
+[data-brand-theme="custom"] .tabela-container tbody tr:hover {
+    background: var(--fundo);
+}
+
+[data-brand-theme="custom"] .mobile-menu-backdrop {
+    background: color-mix(in srgb, var(--menu) 65%, transparent);
+}
+
+@media (max-width: 760px) {
+    [data-brand-theme="custom"] .sidebar {
+        box-shadow: 8px 0 24px color-mix(in srgb, var(--menu) 20%, transparent);
+    }
+
+    [data-brand-theme="custom"] .login-brand {
+        min-height: 0;
+        border-inline-end: 0;
+        border-bottom: 1px solid var(--borda);
+    }
+
+    .topbar-brand {
+        display: block;
+        width: min(180px, 100%);
     }
 }

@@ -74,6 +74,22 @@ function validateUrl(value, variable, allowLocalHttp = false) {
     return url.href;
 }
 
+const bundledImages = new Set([
+    "rms-logo.svg",
+    "assets/brand/loggicore/logo.png",
+    "assets/brand/loggicore/logo-horizontal.png",
+    "assets/brand/loggicore/favicon.png"
+]);
+const brandOptions = [
+    "LOGIN_BRAND_TITLE", "CLIENT_SUBTITLE", "CLIENT_HEADER_LOGO",
+    "CLIENT_FAVICON", "BRAND_BACKGROUND", "BRAND_FONT"
+];
+const interFiles = ["assets/fonts/InterVariable.woff2", "assets/fonts/Inter-OFL.txt"];
+
+function imageSource(value, variable) {
+    return bundledImages.has(value) ? value : validateUrl(value, variable);
+}
+
 function readConfiguration(env) {
     const values = Object.fromEntries(requiredVariables.map((name) => [name, env[name]?.trim()]));
     const missing = requiredVariables.filter((name) => !values[name]);
@@ -90,12 +106,20 @@ function readConfiguration(env) {
     if (values.CLIENT_ID !== values.EXPECTED_CLIENT_ID) {
         throw new Error("CLIENT_ID difere de EXPECTED_CLIENT_ID.");
     }
-    for (const name of ["BRAND_PRIMARY", "BRAND_SECONDARY", "BRAND_ACCENT"]) {
-        if (!/^#[0-9a-f]{6}$/i.test(values[name])) throw new Error(`${name} deve usar o formato #RRGGBB.`);
+    const background = env.BRAND_BACKGROUND?.trim();
+    const font = env.BRAND_FONT?.trim();
+    for (const [name, color] of Object.entries({
+        BRAND_PRIMARY: values.BRAND_PRIMARY, BRAND_SECONDARY: values.BRAND_SECONDARY,
+        BRAND_ACCENT: values.BRAND_ACCENT, ...(background && { BRAND_BACKGROUND: background })
+    })) {
+        if (!/^#[0-9a-f]{6}$/i.test(color)) throw new Error(`${name} deve usar o formato #RRGGBB.`);
     }
-    const logo = values.CLIENT_LOGO === "rms-logo.svg"
-        ? values.CLIENT_LOGO
-        : validateUrl(values.CLIENT_LOGO, "CLIENT_LOGO");
+    if (font && font !== "Inter") throw new Error("BRAND_FONT deve ser Inter ou ficar em branco.");
+
+    const logo = imageSource(values.CLIENT_LOGO, "CLIENT_LOGO");
+    const headerLogo = env.CLIENT_HEADER_LOGO?.trim();
+    const favicon = env.CLIENT_FAVICON?.trim();
+    const subtitle = env.CLIENT_SUBTITLE?.trim();
 
     return {
         supabase: { url, anonKey: values.SUPABASE_ANON_KEY },
@@ -103,16 +127,22 @@ function readConfiguration(env) {
             id: values.CLIENT_ID,
             name: values.CLIENT_NAME,
             logo,
-            loginTitle: env.LOGIN_BRAND_TITLE?.trim() || values.CLIENT_NAME
+            loginTitle: env.LOGIN_BRAND_TITLE?.trim() || values.CLIENT_NAME,
+            subtitle,
+            headerLogo: headerLogo ? imageSource(headerLogo, "CLIENT_HEADER_LOGO") : undefined,
+            favicon: favicon ? imageSource(favicon, "CLIENT_FAVICON") : undefined
         },
-        brand: { primary: values.BRAND_PRIMARY, secondary: values.BRAND_SECONDARY, accent: values.BRAND_ACCENT }
+        brand: {
+            primary: values.BRAND_PRIMARY, secondary: values.BRAND_SECONDARY, accent: values.BRAND_ACCENT,
+            background, font
+        }
     };
 }
 
 function configurationEnvironment(env) {
     // Uma fonte por build evita completar uma configuração parcial com dados de outra unidade.
     if (env.VERCEL === "1" || env.CF_PAGES === "1"
-        || requiredVariables.some((name) => Object.hasOwn(env, name)) || Object.hasOwn(env, "LOGIN_BRAND_TITLE")) {
+        || [...requiredVariables, ...brandOptions].some((name) => Object.hasOwn(env, name))) {
         return env;
     }
     try {
@@ -128,7 +158,10 @@ function build() {
     rmSync(output, { recursive: true, force: true });
 
     const config = readConfiguration(configurationEnvironment(process.env));
-    for (const file of publicFiles) {
+    const brandFiles = [config.client.logo, config.client.headerLogo, config.client.favicon]
+        .filter((file) => bundledImages.has(file));
+    if (config.brand.font === "Inter") brandFiles.push(...interFiles);
+    for (const file of new Set([...publicFiles, ...brandFiles])) {
         const destination = join(output, file);
         mkdirSync(dirname(destination), { recursive: true });
         copyFileSync(join(root, file), destination);
