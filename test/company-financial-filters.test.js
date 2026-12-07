@@ -286,7 +286,7 @@ test("a paginação do cliente Supabase entrega as 1.005 rotas ao filtro", async
         }
     };
     const window = {
-        RMS_SUPABASE_CONFIG: { url: "https://supabase.exemplo.test", anonKey: "chave-ficticia" },
+        LOGGICORE_CONFIG: { supabase: { url: "https://supabase.exemplo.test", anonKey: "chave-ficticia" } },
         supabase: { createClient: () => client }
     };
     vm.runInNewContext(read("supabase-client.js"), { window });

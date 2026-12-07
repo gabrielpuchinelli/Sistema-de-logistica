@@ -1,4 +1,4 @@
--- Execute no SQL Editor do projeto RMSLogis para conferir a configuração atual.
+-- Confira o identificador do projeto Supabase da unidade antes de abrir o SQL Editor.
 -- Retorna metadados de segurança, sem consultar funcionários ou documentos.
 BEGIN TRANSACTION READ ONLY;
 

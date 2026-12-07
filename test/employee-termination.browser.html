@@ -121,7 +121,11 @@ async function run() {
     const page = markup.replace("<head>", '<head><base href="../">')
         .replace(/<script src="https:[^"]+"><\/script>\s*<script src="supabase-config\.js"><\/script>/, () => [
             "<script>",
-            'window.RMS_SUPABASE_CONFIG = { url: "https://supabase.example.test", anonKey: "fixture" };',
+            'window.LOGGICORE_CONFIG = {',
+            '    supabase: { url: "https://supabase.example.test", anonKey: "fixture" },',
+            '    client: { id: "fixture", name: "LoggiCore Teste", logo: "rms-logo.svg", loginTitle: "LoggiCore Teste" },',
+            '    brand: { primary: "#155e75", secondary: "#164e63", accent: "#f59e0b" }',
+            '};',
             "window.supabase = { createClient: parent.fixture.database };",
             "window.confirm = parent.fixture.confirm;",
             'navigation.addEventListener("navigate", (event) => {',
