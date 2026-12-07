@@ -168,10 +168,10 @@
         } else {
             const [row] = rows;
             query = employees.update({ payload: row.payload }).eq("id", row.id);
-            // Protege anexos e remuneração contra gravações de uma edição desatualizada.
-            for (const [field, path] of Object.entries(change.previous)) {
+            // Protege anexos, remuneração e situação do funcionário em edições desatualizadas.
+            for (const [field, value] of Object.entries(change.previous)) {
                 const column = `payload->>${field}`;
-                query = path == null ? query.is(column, null) : query.eq(column, path);
+                query = value == null ? query.is(column, null) : query.eq(column, value);
             }
         }
         const { data, error } = await (change ? query.select("id").maybeSingle() : query);
@@ -189,7 +189,10 @@
             docMei: previous.docMei,
             remuneracao: previous.remuneracao,
             remuneracaoAnterior: previous.remuneracaoAnterior,
-            dataReajuste: previous.dataReajuste
+            dataReajuste: previous.dataReajuste,
+            admissao: previous.admissao,
+            status: previous.status,
+            dataDesligamento: previous.dataDesligamento
         };
         writeQueue = writeQueue.catch(() => {}).then(() =>
             persistEmployees([{ id: record.id, payload: record }], { previous: previousFields }));
