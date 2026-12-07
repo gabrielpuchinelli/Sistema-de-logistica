@@ -82,7 +82,7 @@ Os arquivos da marca ficam em `assets/brand/loggicore/`. Use os caminhos aprovad
 | `BRAND_BACKGROUND` | `#F1F5F9` |
 | `BRAND_FONT` | `Inter` |
 
-Para o login LoggiCore, mantenha `LOGIN_BRAND_TITLE` vazio ou use `LoggiCore`. O build publica as imagens locais selecionadas e inclui a fonte local somente quando configurada. A cor de fundo opcional ativa a apresentação personalizada. Sem as opções adicionais, o layout, a tipografia e a configuração visual anteriores continuam disponíveis.
+Para o login LoggiCore, mantenha `LOGIN_BRAND_TITLE` vazio ou use `LoggiCore`. O build publica as imagens locais selecionadas e inclui a fonte local somente quando configurada. A cor de fundo opcional ativa a apresentação personalizada. O build inclui a paleta, os títulos, os logotipos e o favicon diretamente no HTML de cada página. A identidade é aplicada antes da primeira pintura e independe da inicialização do Supabase. Sem as opções adicionais, o layout e a tipografia anteriores continuam disponíveis.
 
 Para reproduzir a aparência atual da RMSLogis, use `rmslogis` em `CLIENT_ID` e `EXPECTED_CLIENT_ID`, `RMSLogis` em `CLIENT_NAME`, `rms-logo.svg` em `CLIENT_LOGO`, as cores `#0b6842`, `#00472a` e `#f6c400` nessa ordem e `LogiCore` em `LOGIN_BRAND_TITLE`. A URL e a chave pública devem vir do projeto de destino.
 

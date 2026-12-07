@@ -153,6 +153,62 @@ function configurationEnvironment(env) {
     }
 }
 
+function escapeHtml(value) {
+    return value.replace(/[&<>"']/g, (character) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    }[character]));
+}
+
+function renderPageBrand(template, { client, brand }) {
+    const title = escapeHtml(client.name);
+    const colors = [
+        `--azul: ${brand.primary}`,
+        `--menu: ${brand.secondary}`,
+        `--amarelo: ${brand.accent}`
+    ];
+    if (brand.background) colors.push(`--fundo: ${brand.background}`);
+    if (brand.font === "Inter") colors.push("--fonte: Inter, system-ui, sans-serif");
+    const head = [
+        `<style>:root { ${colors.join("; ")}; }</style>`
+    ];
+    if (client.favicon) head.push(`<link rel="icon" href="${escapeHtml(client.favicon)}">`);
+    if (brand.font === "Inter") {
+        head.push('<link rel="preload" href="assets/fonts/InterVariable.woff2" as="font" type="font/woff2" crossorigin>');
+    }
+
+    let html = template.replace("</head>", () => `    ${head.join("\n    ")}\n</head>`)
+        .replace("<title>LoggiCore | ", () => `<title>${title} | `);
+    if (brand.background) html = html.replace('<html lang="pt-br">', '<html lang="pt-br" data-brand-theme="custom">');
+
+    if (html.includes('class="login-brand"')) {
+        const isOfficialWordmark = client.logo === "assets/brand/loggicore/logo.png"
+            && client.loginTitle === "LoggiCore" && client.subtitle === "Sistema de Gestão Logística";
+        // A arte oficial já contém o título e o subtítulo. A cópia textual segue disponível para leitores de tela.
+        const className = isOfficialWordmark ? "login-brand login-brand-with-wordmark" : "login-brand";
+        const alt = isOfficialWordmark ? "" : `Logo ${title}`;
+        const dimensions = client.logo === "assets/brand/loggicore/logo.png" ? ' width="950" height="738"' : "";
+        html = html.replace('<section class="login-brand">', () => (
+            `<section class="${className}">\n            <img class="brand-logo" src="${escapeHtml(client.logo)}" alt="${alt}"${dimensions}>`
+        )).replace("<h1>LoggiCore</h1>", () => `<h1>${escapeHtml(client.loginTitle)}</h1>`);
+        if (client.subtitle) {
+            html = html.replace("<span>Plataforma de Gestão Logística</span>", () => `<span>${escapeHtml(client.subtitle)}</span>`);
+        }
+    } else {
+        const headerLogo = client.headerLogo || client.logo;
+        const dimensions = headerLogo === "assets/brand/loggicore/logo-horizontal.png" ? ' width="1200" height="292"' : "";
+        const image = `src="${escapeHtml(headerLogo)}" alt="${title}"${dimensions}`;
+        html = html.replace('<a class="logo" href="dashboard.html">LoggiCore</a>', () => (
+            `<a class="logo" href="dashboard.html"><img ${image}></a>`
+        ));
+        if (client.headerLogo) {
+            html = html.replace('<header class="topbar">', () => (
+                `<header class="topbar">\n            <img class="topbar-brand" ${image}>`
+            ));
+        }
+    }
+    return html;
+}
+
 function build() {
     // O diretório gerado começa vazio, inclusive quando a configuração da próxima execução falha.
     rmSync(output, { recursive: true, force: true });
@@ -164,7 +220,12 @@ function build() {
     for (const file of new Set([...publicFiles, ...brandFiles])) {
         const destination = join(output, file);
         mkdirSync(dirname(destination), { recursive: true });
-        copyFileSync(join(root, file), destination);
+        const source = join(root, file);
+        if (file.endsWith(".html")) {
+            writeFileSync(destination, renderPageBrand(readFileSync(source, "utf8"), config));
+        } else {
+            copyFileSync(source, destination);
+        }
     }
     writeFileSync(join(output, "supabase-config.js"),
         `window.LOGGICORE_CONFIG = ${JSON.stringify(config, null, 4)};\n`);

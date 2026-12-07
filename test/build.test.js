@@ -115,33 +115,19 @@ test("builds consecutivos usam somente o projeto e a marca selecionados", (t) =>
     assert.doesNotMatch(readFileSync(join(directory, "dist", "supabase-config.js"), "utf8"), /unidadea/);
 });
 
-test("lê configuração local completa e preserva o título de login configurado", (t) => {
+test("aplica a configuração local no HTML e escapa o título de login", (t) => {
     const directory = fixture(t);
-    const env = { ...configuration("unidadea"), LOGIN_BRAND_TITLE: "Portal de Entregas", CLIENT_LOGO: "rms-logo.svg" };
+    const env = { ...configuration("unidadea"), LOGIN_BRAND_TITLE: 'Portal de Entregas <Equipe> & Turno', CLIENT_LOGO: "rms-logo.svg" };
     writeLocalEnv(directory, env);
     const result = build(directory, {});
     assert.equal(result.status, 0, result.stderr);
 
-    const window = { LOGGICORE_CONFIG: artifact(directory) };
-    const style = new Map();
-    const heading = {};
-    const loginBrand = { prepend(image) { this.image = image; } };
-    const document = {
-        title: "LoggiCore | Login",
-        documentElement: { style: { setProperty: (name, value) => style.set(name, value) } },
-        querySelector: (selector) => selector === ".login-brand" ? loginBrand : null,
-        querySelectorAll: (selector) => selector === ".login-brand-copy h1" ? [heading] : [],
-        createElement: (tagName) => ({ tagName })
-    };
-    runInNewContext(readFileSync(join(directory, "dist", "js/components/ui.js"), "utf8"), { window, document });
-    window.RMSUI.applyBrand();
-    assert.equal(document.title, `${env.CLIENT_NAME} | Login`);
-    assert.equal(heading.textContent, env.LOGIN_BRAND_TITLE);
-    assert.equal(loginBrand.image.className, "brand-logo");
-    assert.equal(loginBrand.image.src, env.CLIENT_LOGO);
-    assert.equal(style.get("--azul"), env.BRAND_PRIMARY);
-    assert.equal(style.get("--menu"), env.BRAND_SECONDARY);
-    assert.equal(style.get("--amarelo"), env.BRAND_ACCENT);
+    const login = readFileSync(join(directory, "dist", "index.html"), "utf8");
+    assert.match(login, /<title>Unidade unidadea \| Login<\/title>/);
+    assert.match(login, /<h1>Portal de Entregas &lt;Equipe&gt; &amp; Turno<\/h1>/);
+    assert.match(login, /<img class="brand-logo" src="rms-logo\.svg" alt="Logo Unidade unidadea">/);
+    assert.match(login, /<style>:root \{ --azul: #155E75; --menu: #164E63; --amarelo: #F59E0B; \}<\/style>/);
+    assert.doesNotMatch(login, /data-brand-theme|rel="icon"/);
 });
 
 test("rejeita cada variável obrigatória ausente e remove a saída anterior", (t) => {
@@ -203,7 +189,7 @@ test("confere a identidade prevista, a validade dos valores e a referência do J
     assert.equal(result.status, 0, result.stderr);
 });
 
-test("inclui somente os ativos locais da identidade selecionada", (t) => {
+test("gera o primeiro HTML e inclui somente os ativos da identidade selecionada", (t) => {
     const directory = fixture(t);
     const logo = "assets/brand/loggicore/logo.png";
     const header = "assets/brand/loggicore/logo-horizontal.png";
@@ -233,10 +219,32 @@ test("inclui somente os ativos locais da identidade selecionada", (t) => {
     assert.equal(config.client.favicon, favicon);
     assert.equal(config.brand.background, env.BRAND_BACKGROUND);
     assert.equal(config.brand.font, env.BRAND_FONT);
+    for (const file of publicFiles.filter((file) => file.endsWith(".html"))) {
+        const html = readFileSync(join(directory, "dist", file), "utf8");
+        const head = html.split("</head>")[0];
+        assert.match(head, /data-brand-theme="custom"/);
+        assert.match(head, /<style>:root \{[^}]*--fundo: #F1F5F9; --fonte: Inter,/);
+        assert.match(head, /<link rel="icon" href="assets\/brand\/loggicore\/favicon\.png">/);
+        assert.match(head, /<link rel="preload" href="assets\/fonts\/InterVariable\.woff2" as="font"/);
+        assert.doesNotMatch(head, /<script|supabase\.co|sb_publishable_/);
+        if (file === "index.html") {
+            assert.match(html, /login-brand-with-wordmark/);
+            assert.match(html, /<img class="brand-logo" src="assets\/brand\/loggicore\/logo\.png" alt=""/);
+            assert.match(html, /<span>Sistema de Gestão Logística<\/span>/);
+        } else {
+            assert.match(html, /class="logo"[^>]*><img src="assets\/brand\/loggicore\/logo-horizontal\.png"/);
+            assert.match(html, /<img class="topbar-brand" src="assets\/brand\/loggicore\/logo-horizontal\.png"/);
+        }
+    }
     for (const file of brandFiles) assert.ok(existsSync(join(directory, "dist", file)), file);
 
     assert.equal(build(directory, { ...env, CLIENT_FAVICON: "../.env.local" }).status, 1);
     const next = build(directory, configuration("unidadeb"));
     assert.equal(next.status, 0, next.stderr);
     for (const file of brandFiles) assert.ok(!existsSync(join(directory, "dist", file)), file);
+    const secondLogin = readFileSync(join(directory, "dist", "index.html"), "utf8");
+    const secondDashboard = readFileSync(join(directory, "dist", "dashboard.html"), "utf8");
+    assert.match(secondLogin, /<h1>Unidade unidadeb<\/h1>/);
+    assert.match(secondDashboard, /<img src="https:\/\/marca-exemplo\.invalid\/unidadeb\.svg"/);
+    assert.doesNotMatch(secondLogin + secondDashboard, /F1F5F9|assets\/brand\/loggicore|login-brand-with-wordmark|topbar-brand/);
 });

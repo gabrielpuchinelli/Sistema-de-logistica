@@ -1046,6 +1046,7 @@ td {
 
 .topbar-brand {
     display: none;
+    height: auto;
 }
 
 [data-brand-theme="custom"] .topbar {

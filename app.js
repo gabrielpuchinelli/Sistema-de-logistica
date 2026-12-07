@@ -167,15 +167,6 @@ function toast(message, duration = 2800) {
 }
 
 function renderShell(page) {
-    const logo = document.querySelector(".logo");
-    const client = window.LOGGICORE_CONFIG?.client;
-    if (logo && client && !logo.querySelector("img")) {
-        const image = document.createElement("img");
-        image.src = client.headerLogo || client.logo;
-        image.alt = client.name;
-        logo.replaceChildren(image);
-    }
-
     const menu = document.querySelector(".menu");
     if (menu) {
         menu.id = "main-navigation";
@@ -2756,7 +2747,6 @@ async function initializeApp() {
 }
 
 document.addEventListener("DOMContentLoaded", () => {
-    window.RMSUI.applyBrand();
     initializeApp().catch((error) => {
         console.error("Falha ao iniciar o sistema:", error);
         toast("Falha ao conectar ao Supabase. Confira a configuracao do banco.");
