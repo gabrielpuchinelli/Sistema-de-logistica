@@ -78,11 +78,12 @@ const bundledImages = new Set([
     "rms-logo.svg",
     "assets/brand/loggicore/logo.png",
     "assets/brand/loggicore/logo-horizontal.png",
-    "assets/brand/loggicore/favicon.png"
+    "assets/brand/loggicore/favicon.png",
+    "assets/brand/caslu-log/logo.jpg"
 ]);
 const brandOptions = [
     "LOGIN_BRAND_TITLE", "CLIENT_SUBTITLE", "CLIENT_HEADER_LOGO",
-    "CLIENT_FAVICON", "BRAND_BACKGROUND", "BRAND_FONT"
+    "CLIENT_FAVICON", "BRAND_BACKGROUND", "BRAND_FONT", "BRAND_LAYOUT"
 ];
 const interFiles = ["assets/fonts/InterVariable.woff2", "assets/fonts/Inter-OFL.txt"];
 
@@ -108,6 +109,7 @@ function readConfiguration(env) {
     }
     const background = env.BRAND_BACKGROUND?.trim();
     const font = env.BRAND_FONT?.trim();
+    const layout = env.BRAND_LAYOUT?.trim();
     for (const [name, color] of Object.entries({
         BRAND_PRIMARY: values.BRAND_PRIMARY, BRAND_SECONDARY: values.BRAND_SECONDARY,
         BRAND_ACCENT: values.BRAND_ACCENT, ...(background && { BRAND_BACKGROUND: background })
@@ -115,6 +117,7 @@ function readConfiguration(env) {
         if (!/^#[0-9a-f]{6}$/i.test(color)) throw new Error(`${name} deve usar o formato #RRGGBB.`);
     }
     if (font && font !== "Inter") throw new Error("BRAND_FONT deve ser Inter ou ficar em branco.");
+    if (layout && layout !== "stacked") throw new Error("BRAND_LAYOUT deve ser stacked ou ficar em branco.");
 
     const logo = imageSource(values.CLIENT_LOGO, "CLIENT_LOGO");
     const headerLogo = env.CLIENT_HEADER_LOGO?.trim();
@@ -134,7 +137,7 @@ function readConfiguration(env) {
         },
         brand: {
             primary: values.BRAND_PRIMARY, secondary: values.BRAND_SECONDARY, accent: values.BRAND_ACCENT,
-            background, font
+            background, font, layout
         }
     };
 }
@@ -178,21 +181,34 @@ function renderPageBrand(template, { client, brand }) {
 
     let html = template.replace("</head>", () => `    ${head.join("\n    ")}\n</head>`)
         .replace("<title>LoggiCore | ", () => `<title>${title} | `);
-    if (brand.background) html = html.replace('<html lang="pt-br">', '<html lang="pt-br" data-brand-theme="custom">');
+    const stacked = brand.layout === "stacked";
+    const themeAttribute = brand.background ? ' data-brand-theme="custom"' : "";
+    const layoutAttribute = stacked ? ' data-brand-layout="stacked"' : "";
+    html = html.replace('<html lang="pt-br">', `<html lang="pt-br"${themeAttribute}${layoutAttribute}>`);
 
     if (html.includes('class="login-brand"')) {
         const isOfficialWordmark = client.logo === "assets/brand/loggicore/logo.png"
             && client.loginTitle === "LoggiCore" && client.subtitle === "Sistema de Gestão Logística";
         // A arte oficial já contém o título e o subtítulo. A cópia textual segue disponível para leitores de tela.
-        const className = isOfficialWordmark ? "login-brand login-brand-with-wordmark" : "login-brand";
+        const className = stacked || isOfficialWordmark ? "login-brand login-brand-with-wordmark" : "login-brand";
         const alt = isOfficialWordmark ? "" : `Logo ${title}`;
-        const dimensions = client.logo === "assets/brand/loggicore/logo.png" ? ' width="950" height="738"' : "";
+        const dimensions = {
+            "assets/brand/loggicore/logo.png": ' width="950" height="738"',
+            "assets/brand/caslu-log/logo.jpg": ' width="1254" height="1254"'
+        }[client.logo] || "";
         html = html.replace('<section class="login-brand">', () => (
             `<section class="${className}">\n            <img class="brand-logo" src="${escapeHtml(client.logo)}" alt="${alt}"${dimensions}>`
         )).replace("<h1>LoggiCore</h1>", () => `<h1>${escapeHtml(client.loginTitle)}</h1>`);
         if (client.subtitle) {
             html = html.replace("<span>Plataforma de Gestão Logística</span>", () => `<span>${escapeHtml(client.subtitle)}</span>`);
         }
+        if (stacked) {
+            html = html.replace("</form>", '</form>\n        <footer class="platform-credit">LoggiCore</footer>');
+        }
+    } else if (stacked) {
+        html = html.replace('<a class="logo" href="dashboard.html">LoggiCore</a>', () => (
+            `<a class="logo logo-text" href="dashboard.html"><strong>${title}</strong><span>LoggiCore</span></a>`
+        ));
     } else {
         const headerLogo = client.headerLogo || client.logo;
         const dimensions = headerLogo === "assets/brand/loggicore/logo-horizontal.png" ? ' width="1200" height="292"' : "";

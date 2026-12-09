@@ -1137,6 +1137,7 @@ function renderSettings() {
     form.valorMoto.value = state.settings.valoresVeiculo.moto;
     form.valorCarro.value = state.settings.valoresVeiculo.carro;
     form.valorVan.value = state.settings.valoresVeiculo.van;
+    form.valorBicicleta.value = state.settings.valoresVeiculo.bicicleta ?? "";
     form.empresas.value = (state.settings.empresas || []).join("\n");
 }
 
@@ -1230,10 +1231,25 @@ function renderWarehouse() {
     }).join("");
 }
 
+const BICYCLE_TARIFF_WARNING = "Tarifa de Bicicleta não configurada. Peça a um administrador para defini-la em Configurações.";
+
+function bicycleTariff() {
+    const saved = state.settings.valoresVeiculo.bicicleta;
+    // Configurações antigas não têm essa chave. Zero é uma tarifa configurada.
+    if (typeof saved !== "number" && (typeof saved !== "string" || saved.trim() === "")) return null;
+    const amount = Number(saved);
+    return Number.isFinite(amount) && amount >= 0 ? amount : null;
+}
+
 function updateRoutePrice(routeForm) {
     const driver = getDriver(routeForm.elements.namedItem("driverId").value);
     const vehicle = vehicleKey(driver?.veiculo);
-    routeForm.elements.namedItem("valorPacote").value = state.settings.valoresVeiculo[vehicle];
+    const tariff = vehicle === "bicicleta" ? bicycleTariff() : state.settings.valoresVeiculo[vehicle];
+    routeForm.elements.namedItem("valorPacote").value = tariff ?? "";
+    const warning = document.querySelector("[data-route-tariff-warning]");
+    const missingTariff = vehicle === "bicicleta" && tariff === null;
+    warning.hidden = !missingTariff;
+    warning.textContent = missingTariff ? BICYCLE_TARIFF_WARNING : "";
     setText("[data-route-vehicle]", driver?.veiculo || "Selecione um entregador");
     refreshStockForRoute(routeForm);
 }
@@ -1278,14 +1294,16 @@ function updateClosurePreview(closeForm) {
 
 const PRIVATE_DRIVER_FIELDS = ["cpf", "cnh", "endereco", "email", "pixTipo", "pixChave", "arquivoIdentidade", "arquivoResidencia"];
 
-function setDriverPrivateFields(driverForm, visible) {
+function setDriverPrivateFields(driverForm) {
+    const visible = state.role !== "operador" || !driverForm.elements.namedItem("driverId").value;
+    const bicycle = vehicleKey(driverForm.elements.namedItem("veiculo").value) === "bicicleta";
     for (const name of PRIVATE_DRIVER_FIELDS) {
         const field = driverForm.elements.namedItem(name);
         if (!field) continue;
         if (field.dataset.wasRequired === undefined) field.dataset.wasRequired = field.required ? "1" : "0";
         const label = field.closest("label");
         if (label) label.style.display = visible ? "" : "none";
-        field.required = visible && field.dataset.wasRequired === "1";
+        field.required = visible && field.dataset.wasRequired === "1" && (name !== "cnh" || !bicycle);
     }
 }
 
@@ -1390,7 +1408,7 @@ function resetDriverForm(driverForm) {
     driverForm.querySelector("[data-driver-submit]").textContent = "Cadastrar";
     driverForm.querySelector("[data-driver-cancel]").hidden = true;
     updateDocumentHints(driverForm, null);
-    setDriverPrivateFields(driverForm, true);
+    setDriverPrivateFields(driverForm);
 }
 
 function startDriverEdit(driverForm, driver) {
@@ -1409,7 +1427,7 @@ function startDriverEdit(driverForm, driver) {
     driverForm.querySelector("[data-driver-submit]").textContent = "Salvar alteracoes";
     driverForm.querySelector("[data-driver-cancel]").hidden = false;
     updateDocumentHints(driverForm, driver);
-    setDriverPrivateFields(driverForm, state.role !== "operador");
+    setDriverPrivateFields(driverForm);
     driverForm.scrollIntoView({ behavior: "smooth", block: "start" });
     driverForm.elements.namedItem("nome").focus({ preventScroll: true });
 }
@@ -2101,6 +2119,8 @@ function setupForms() {
 
     const driverForm = document.querySelector('[data-form="driver"]');
     if (driverForm) {
+        setDriverPrivateFields(driverForm);
+        driverForm.elements.namedItem("veiculo").addEventListener("change", () => setDriverPrivateFields(driverForm));
         driverForm.addEventListener("submit", async (event) => {
             event.preventDefault();
             const data = Object.fromEntries(new FormData(driverForm));
@@ -2212,14 +2232,21 @@ function setupForms() {
                 return;
             }
 
+            const driver = getDriver(data.driverId);
+            const tariff = vehicleKey(driver?.veiculo) === "bicicleta" ? bicycleTariff() : Number(data.valorPacote);
+            if (tariff === null) {
+                toast(BICYCLE_TARIFF_WARNING);
+                return;
+            }
+
             const route = {
                 id: makeId(),
                 data: data.data,
                 driverId: data.driverId,
                 empresa: data.empresa.trim(),
                 saida: Number(data.saida),
-                valorPacote: Number(data.valorPacote),
-                veiculo: getDriver(data.driverId)?.veiculo || "",
+                valorPacote: tariff,
+                veiculo: driver?.veiculo || "",
                 observacao: data.observacao,
                 status: "Aberto",
                 entregues: 0,
@@ -2338,20 +2365,25 @@ function setupForms() {
         settingsForm.addEventListener("submit", (event) => {
             event.preventDefault();
             const data = Object.fromEntries(new FormData(settingsForm));
+            const bicycle = data.valorBicicleta.trim();
+            const valoresVeiculo = {
+                ...state.settings.valoresVeiculo,
+                moto: Number(data.valorMoto),
+                carro: Number(data.valorCarro),
+                van: Number(data.valorVan),
+                ...(bicycle === "" ? {} : { bicicleta: Number(bicycle) })
+            };
             state.settings = {
                 ...state.settings,
                 empresa: data.empresa,
                 operador: data.operador,
                 valorPacote: Number(data.valorMoto),
                 empresas: [...new Set(data.empresas.split(/\r?\n/).map((company) => company.trim()).filter(Boolean))],
-                valoresVeiculo: {
-                    moto: Number(data.valorMoto),
-                    carro: Number(data.valorCarro),
-                    van: Number(data.valorVan)
-                }
+                valoresVeiculo
             };
             saveData(state);
             renderShell(document.body.dataset.page);
+            renderSettings();
             fillCompanySelects();
             toast("Configuracoes salvas.");
         });

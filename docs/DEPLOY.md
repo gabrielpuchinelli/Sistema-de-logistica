@@ -84,6 +84,10 @@ Os arquivos da marca ficam em `assets/brand/loggicore/`. Use os caminhos aprovad
 
 Para o login LoggiCore, mantenha `LOGIN_BRAND_TITLE` vazio ou use `LoggiCore`. O build publica as imagens locais selecionadas e inclui a fonte local somente quando configurada. A cor de fundo opcional ativa a apresentação personalizada. O build inclui a paleta, os títulos, os logotipos e o favicon diretamente no HTML de cada página. A identidade é aplicada antes da primeira pintura e independe da inicialização do Supabase. Sem as opções adicionais, o layout e a tipografia anteriores continuam disponíveis.
 
+### Caslu Log
+
+No ambiente de produção já vinculado ao cliente `cliente02`, use `CLIENT_NAME=Caslu Log`, `CLIENT_LOGO=assets/brand/caslu-log/logo.jpg`, `BRAND_LAYOUT=stacked`, `BRAND_PRIMARY=#101E48`, `BRAND_SECONDARY=#101E48`, `BRAND_ACCENT=#FFCE00`, `BRAND_BACKGROUND=#F1F5F9` e `BRAND_FONT=Inter`. Remova os valores antigos de `CLIENT_HEADER_LOGO`, `CLIENT_SUBTITLE` e `LOGIN_BRAND_TITLE` ou defina `LOGIN_BRAND_TITLE=Caslu Log`. Para usar a própria marca no favicon, defina `CLIENT_FAVICON=assets/brand/caslu-log/logo.jpg`. Mantenha o Supabase e os identificadores esperados do cliente02.
+
 Para reproduzir a aparência atual da RMSLogis, use `rmslogis` em `CLIENT_ID` e `EXPECTED_CLIENT_ID`, `RMSLogis` em `CLIENT_NAME`, `rms-logo.svg` em `CLIENT_LOGO`, as cores `#0b6842`, `#00472a` e `#f6c400` nessa ordem e `LogiCore` em `LOGIN_BRAND_TITLE`. A URL e a chave pública devem vir do projeto de destino.
 
 `dist/supabase-config.js` publica `window.LOGGICORE_CONFIG` com os grupos `supabase`, `client` e `brand`. Use somente informações públicas nesses campos. O build exige as variáveis obrigatórias, compara a identidade com os valores esperados, rejeita chaves privadas no campo da chave e compara a referência de um JWT `anon` legado quando a URL é `<ref>.supabase.co`. A chave `publishable` é opaca. A validade da chave e a associação com o projeto precisam de conferência no Supabase. Se a validação falhar, o build encerra com erro e remove a saída anterior. [Chaves de API do Supabase](https://supabase.com/docs/guides/getting-started/api-keys)

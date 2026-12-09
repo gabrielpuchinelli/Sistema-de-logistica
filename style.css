@@ -1058,7 +1058,9 @@ td {
     color: var(--fundo);
 }
 
-[data-brand-theme="custom"] .menu :is(a:hover, a.active, [data-logout]:hover) {
+[data-brand-theme="custom"] .menu a:hover,
+[data-brand-theme="custom"] .menu a.active,
+[data-brand-theme="custom"] .menu [data-logout]:hover {
     color: var(--branco);
     background: color-mix(in srgb, var(--amarelo) 17%, var(--menu));
 }
@@ -1116,4 +1118,84 @@ td {
         display: block;
         width: min(180px, 100%);
     }
+}
+
+/* O formato empilhado usa a paleta da unidade no login e na navegação. */
+[data-brand-layout="stacked"] .login-page {
+    background: var(--menu);
+}
+
+[data-brand-layout="stacked"] .login-shell {
+    width: min(450px, 100%);
+    min-height: 0;
+    grid-template-columns: minmax(0, 1fr);
+    overflow: visible;
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+}
+
+[data-brand-layout="stacked"] .login-brand {
+    display: grid;
+    place-items: center;
+    min-height: 0;
+    padding: 0 0 18px;
+    background: transparent;
+    border: 0;
+}
+
+[data-brand-layout="stacked"] .brand-logo {
+    width: clamp(150px, 37vw, 232px);
+    margin: 0;
+    border-radius: 0;
+}
+
+[data-brand-layout="stacked"] .login {
+    gap: 16px;
+    padding: clamp(20px, 6vw, 32px);
+    border-radius: 12px;
+}
+
+[data-brand-layout="stacked"] .login button {
+    color: var(--menu);
+    background: var(--amarelo);
+}
+
+[data-brand-layout="stacked"] .login button:hover {
+    background: color-mix(in srgb, var(--amarelo) 90%, white);
+}
+
+[data-brand-layout="stacked"] .platform-credit {
+    margin-top: 18px;
+    color: var(--branco);
+    font-size: 0.9rem;
+    font-weight: 700;
+    text-align: center;
+}
+
+[data-brand-layout="stacked"] .sidebar .logo-text {
+    padding: 0 8px;
+    color: var(--branco);
+    background: transparent;
+    overflow-wrap: anywhere;
+}
+
+[data-brand-layout="stacked"] .logo-text strong,
+[data-brand-layout="stacked"] .logo-text span {
+    display: block;
+}
+
+[data-brand-layout="stacked"] .logo-text strong {
+    font-size: 1.25rem;
+}
+
+[data-brand-layout="stacked"] .logo-text span {
+    margin-top: 4px;
+    font-size: 0.8rem;
+    font-weight: 600;
+}
+
+[data-brand-layout="stacked"] .menu a.active {
+    color: var(--menu);
+    background: var(--amarelo);
 }

@@ -248,3 +248,37 @@ test("gera o primeiro HTML e inclui somente os ativos da identidade selecionada"
     assert.match(secondDashboard, /<img src="https:\/\/marca-exemplo\.invalid\/unidadeb\.svg"/);
     assert.doesNotMatch(secondLogin + secondDashboard, /F1F5F9|assets\/brand\/loggicore|login-brand-with-wordmark|topbar-brand/);
 });
+
+test("gera o login empilhado e o menu textual da Caslu Log somente na configuração selecionada", (t) => {
+    const directory = fixture(t);
+    const logo = "assets/brand/caslu-log/logo.jpg";
+    const destination = join(directory, logo);
+    mkdirSync(dirname(destination), { recursive: true });
+    copyFileSync(join(root, logo), destination);
+    const env = {
+        ...configuration("cliente02"),
+        CLIENT_NAME: "Caslu Log",
+        CLIENT_LOGO: logo,
+        CLIENT_FAVICON: logo,
+        BRAND_LAYOUT: "stacked",
+        BRAND_PRIMARY: "#101E48",
+        BRAND_SECONDARY: "#101E48",
+        BRAND_ACCENT: "#FFCE00"
+    };
+    const result = build(directory, env);
+    assert.equal(result.status, 0, result.stderr);
+    const page = (file) => readFileSync(join(directory, "dist", file), "utf8");
+    const login = page("index.html");
+    assert.match(login, /data-brand-layout="stacked"/);
+    assert.match(login, /--menu: #101E48; --amarelo: #FFCE00/);
+    assert.ok(login.indexOf(`src="${logo}"`) < login.indexOf('id="loginForm"'));
+    assert.match(login, /<\/form>\s*<footer class="platform-credit">LoggiCore<\/footer>/);
+    assert.match(page("dashboard.html"), /<strong>Caslu Log<\/strong><span>LoggiCore<\/span>/);
+    assert.deepEqual(readFileSync(join(directory, "dist", logo)), readFileSync(join(root, logo)));
+
+    assert.equal(build(directory, { ...env, BRAND_LAYOUT: "outro" }).status, 1);
+    const next = build(directory, configuration("unidadeb"));
+    assert.equal(next.status, 0, next.stderr);
+    assert.doesNotMatch(page("index.html") + page("dashboard.html"), /brand-layout|caslu-log|logo-text/);
+    assert.ok(!existsSync(join(directory, "dist", logo)));
+});

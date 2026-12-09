@@ -26,7 +26,7 @@ window.RMSUtils = (() => {
 
     function vehicleKey(vehicle) {
         const normalized = String(vehicle || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-        return ["moto", "carro", "van"].includes(normalized) ? normalized : "moto";
+        return ["moto", "carro", "van", "bicicleta"].includes(normalized) ? normalized : "moto";
     }
 
     function weekdayName(isoDate) {
