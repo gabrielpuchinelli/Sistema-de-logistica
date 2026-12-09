@@ -117,7 +117,7 @@ function readConfiguration(env) {
         if (!/^#[0-9a-f]{6}$/i.test(color)) throw new Error(`${name} deve usar o formato #RRGGBB.`);
     }
     if (font && font !== "Inter") throw new Error("BRAND_FONT deve ser Inter ou ficar em branco.");
-    if (layout && layout !== "stacked") throw new Error("BRAND_LAYOUT deve ser stacked ou ficar em branco.");
+    if (layout && !["stacked", "split"].includes(layout)) throw new Error("BRAND_LAYOUT deve ser stacked, split ou ficar em branco.");
 
     const logo = imageSource(values.CLIENT_LOGO, "CLIENT_LOGO");
     const headerLogo = env.CLIENT_HEADER_LOGO?.trim();
@@ -183,7 +183,7 @@ function renderPageBrand(template, { client, brand }) {
         .replace("<title>LoggiCore | ", () => `<title>${title} | `);
     const stacked = brand.layout === "stacked";
     const themeAttribute = brand.background ? ' data-brand-theme="custom"' : "";
-    const layoutAttribute = stacked ? ' data-brand-layout="stacked"' : "";
+    const layoutAttribute = brand.layout ? ` data-brand-layout="${brand.layout}"` : "";
     html = html.replace('<html lang="pt-br">', `<html lang="pt-br"${themeAttribute}${layoutAttribute}>`);
 
     if (html.includes('class="login-brand"')) {

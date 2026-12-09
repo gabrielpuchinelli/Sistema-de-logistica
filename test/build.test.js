@@ -276,6 +276,11 @@ test("gera o login empilhado e o menu textual da Caslu Log somente na configura√
     assert.match(page("dashboard.html"), /<strong>Caslu Log<\/strong><span>LoggiCore<\/span>/);
     assert.deepEqual(readFileSync(join(directory, "dist", logo)), readFileSync(join(root, logo)));
 
+    const split = build(directory, { ...env, BRAND_LAYOUT: "split", LOGIN_BRAND_TITLE: "LoggiCore" });
+    assert.equal(split.status, 0, split.stderr);
+    assert.match(page("index.html"), /data-brand-layout="split"/);
+    assert.ok(page("index.html").includes("<h1>LoggiCore</h1>"));
+    assert.ok(page("dashboard.html").includes(`<a class="logo" href="dashboard.html"><img src="${logo}" alt="Caslu Log"></a>`));
     assert.equal(build(directory, { ...env, BRAND_LAYOUT: "outro" }).status, 1);
     const next = build(directory, configuration("unidadeb"));
     assert.equal(next.status, 0, next.stderr);

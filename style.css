@@ -1199,3 +1199,50 @@ td {
     color: var(--menu);
     background: var(--amarelo);
 }
+
+[data-brand-layout="split"] .login-brand {
+    display: grid;
+    grid-template-rows: 1fr auto;
+    align-items: center;
+    justify-items: center;
+    background: var(--menu);
+    text-align: left;
+}
+
+[data-brand-layout="split"] .brand-logo {
+    width: min(270px, 85%);
+    margin: 0;
+    border-radius: 50%;
+}
+
+[data-brand-layout="split"] .login-brand-copy {
+    justify-self: start;
+}
+
+[data-brand-layout="split"] .login-brand-copy h1 {
+    color: var(--branco);
+}
+
+[data-brand-layout="split"] .login-brand-copy span {
+    color: var(--amarelo);
+}
+
+[data-brand-layout="split"] .login button,
+[data-brand-layout="split"] .menu a.active {
+    color: var(--menu);
+    background: var(--amarelo);
+}
+
+[data-brand-layout="split"] .sidebar .logo {
+    width: min(116px, 100%);
+    margin: 0 auto 22px;
+    padding: 0;
+    background: transparent;
+    border-radius: 50%;
+}
+
+@media (max-width: 760px) {
+    [data-brand-layout="split"] .brand-logo {
+        width: min(145px, 60%);
+    }
+}
