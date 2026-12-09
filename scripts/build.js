@@ -181,6 +181,11 @@ function renderPageBrand(template, { client, brand }) {
 
     let html = template.replace("</head>", () => `    ${head.join("\n    ")}\n</head>`)
         .replace("<title>LoggiCore | ", () => `<title>${title} | `);
+    if (client.id === "cliente02") {
+        html = html.replace('class="form-panel dashboard-entry"', 'class="form-panel dashboard-entry" data-edit-only hidden')
+            .replace('Registrar entrada de pacotes na dashboard', 'Conferir sacas no Dashboard')
+            .replace('href="dashboard.html" hidden>Conferir sacas', 'href="dashboard.html#recebimento-sacas" hidden>Conferir sacas');
+    }
     const stacked = brand.layout === "stacked";
     const themeAttribute = brand.background ? ' data-brand-theme="custom"' : "";
     const layoutAttribute = brand.layout ? ` data-brand-layout="${brand.layout}"` : "";

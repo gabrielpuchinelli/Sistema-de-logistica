@@ -1200,7 +1200,8 @@ function renderCompanyStock(date) {
 
 function renderWarehouse() {
     const dateInput = document.querySelector('[data-form="warehouse"]')?.elements.namedItem("data");
-    const date = dateInput?.value || today;
+    const sackDate = document.querySelector("[data-sacks]:not([hidden]) [name=dia]");
+    const date = sackDate?.value || dateInput?.value || today;
     renderCompanyStock(date);
     setText("[data-stock-date]", formatDate(date));
     const stock = dailyStock(date);
@@ -1859,6 +1860,8 @@ async function submitEmployee(event) {
 function resetEntryForm(form) {
     const keepDate = form.elements.namedItem("data").value || today;
     form.reset();
+    const editPanel = form.closest("[data-edit-only]");
+    if (editPanel) editPanel.hidden = true;
     form.elements.namedItem("data").value = keepDate;
     form.elements.namedItem("entryId").value = "";
     form.querySelector("[data-entry-submit]").textContent = "Registrar entrada";
@@ -1869,6 +1872,8 @@ function resetEntryForm(form) {
 function startEntryEdit(entry) {
     const form = document.querySelector('[data-form="warehouse"]');
     if (!form) return;
+    const editPanel = form.closest("[data-edit-only]");
+    if (editPanel) editPanel.hidden = false;
     form.elements.namedItem("entryId").value = entry.id;
     form.elements.namedItem("data").value = entry.data;
     const select = form.elements.namedItem("empresa");
@@ -2034,7 +2039,10 @@ function setupSackArrivals() {
         }
     }
 
-    dia.addEventListener("change", refresh);
+    dia.addEventListener("change", () => {
+        renderWarehouse();
+        refresh();
+    });
     empresa.addEventListener("change", refresh);
     rows.addEventListener("click", (event) => {
         const id = event.target.closest("[data-correct]")?.dataset.correct;
@@ -2444,6 +2452,7 @@ function setupForms() {
                 await saveEntryEdit(warehouseForm, data);
                 return;
             }
+            if (warehouseForm.closest("[data-edit-only]")) return;
             const entry = {
                 id: makeId(),
                 data: data.data,
