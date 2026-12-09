@@ -339,8 +339,34 @@
         return data;
     }
 
+    async function listSackArrivals(day, company) {
+        const rows = [];
+        for (let from = 0; ; from += 1000) {
+            const { data, error } = await client.from("warehouse_sack_arrivals")
+                .select("id,sacas,chegada_em,conferida_em").eq("dia", day).eq("empresa", company)
+                .order("chegada_em").order("id").range(from, from + 999);
+            if (error) throw error;
+            rows.push(...data);
+            if (data.length < 1000) return rows;
+        }
+    }
+
+    async function saveSackArrival(params) {
+        const { error } = await client.rpc("save_sack_arrival", params);
+        if (error) throw error;
+    }
+
+    async function confirmSackArrivals(params) {
+        const { data, error } = await client.rpc("confirm_sack_arrivals", params);
+        if (error) throw error;
+        recordSnapshots.entradasGalpao.set(data.id, JSON.stringify(data));
+        return data;
+    }
+
     async function clearBusinessData() {
-        for (const table of Object.values(tables)) {
+        const businessTables = Object.values(tables);
+        if (window.LOGGICORE_CONFIG?.client?.id === "cliente02") businessTables.push("warehouse_sack_arrivals");
+        for (const table of businessTables) {
             const { error } = await client.from(table).delete().not("id", "is", null);
             if (error) throw error;
         }
@@ -371,6 +397,9 @@
         getEmployeeDocumentUrl,
         removeEmployeeDocuments,
         registerWarehouseEntry,
+        listSackArrivals,
+        saveSackArrival,
+        confirmSackArrivals,
         clearBusinessData
     };
 })();

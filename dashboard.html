@@ -49,6 +49,26 @@
             <a class="btn btn-secondary" href="fechamento.html">Fechar dia</a>
         </section>
 
+        <section class="form-panel" data-sacks hidden>
+            <h2>Recebimento de sacas</h2>
+            <p class="form-help">Registre cada chegada. Ao concluir a conferência, o sistema lança os pacotes de todas as sacas pendentes da empresa nesta data.</p>
+            <form class="form-grid" data-sack-form>
+                <label>Data das chegadas<input type="date" name="dia" required></label>
+                <label>Empresa<select name="empresa" data-company-select required></select></label>
+                <label>Sacas nesta chegada<input type="number" name="sacas" min="1" step="1"></label>
+                <button class="btn btn-primary" type="submit" value="arrive">Registrar chegada</button>
+                <label>Total de pacotes nas sacas pendentes<input type="number" name="pacotes" min="1" step="1"></label>
+                <button class="btn btn-secondary" type="submit" value="confirm" disabled>Concluir conferência</button>
+            </form>
+            <p data-sack-status role="status">Selecione a empresa para consultar as chegadas.</p>
+            <div class="tabela-container">
+                <table>
+                    <thead><tr><th>Chegada</th><th>Sacas</th><th>Situação</th><th>Ação</th></tr></thead>
+                    <tbody data-sack-rows></tbody>
+                </table>
+            </div>
+        </section>
+
         <section class="form-panel dashboard-entry">
             <div class="section-title">
                 <h2 data-entry-title>Entrada de pacotes</h2>

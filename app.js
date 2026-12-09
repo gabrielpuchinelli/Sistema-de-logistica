@@ -1976,6 +1976,116 @@ function startRouteEdit(route) {
     panel.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
+function setupSackArrivals() {
+    const panel = document.querySelector("[data-sacks]");
+    if (!panel || window.LOGGICORE_CONFIG?.client?.id !== "cliente02") return;
+    panel.hidden = false;
+    const form = panel.querySelector("form");
+    const rows = panel.querySelector("tbody");
+    const status = panel.querySelector("[role=status]");
+    const { dia, empresa, sacas, pacotes } = form.elements;
+    const confirmButton = form.querySelector('[value="confirm"]');
+    dia.value = dia.max = today;
+    let arrivals = [];
+    let request = 0;
+    let saving = false;
+    let arrivalKey = "";
+    let arrivalId;
+
+    async function refresh() {
+        const version = ++request;
+        arrivals = [];
+        rows.replaceChildren();
+        confirmButton.disabled = true;
+        pacotes.value = "";
+        status.textContent = "Selecione a data e a empresa.";
+        if (!dia.value || !empresa.value) return;
+        status.textContent = "Consultando chegadas…";
+        try {
+            const result = await window.rmsSupabase.listSackArrivals(dia.value, empresa.value);
+            if (version !== request) return;
+            arrivals = result;
+            const total = result.reduce((sum, row) => sum + row.sacas, 0);
+            const pending = result.reduce((sum, row) => sum + (row.conferida_em ? 0 : row.sacas), 0);
+            status.textContent = `Recebidas: ${total} · Conferidas: ${total - pending} · Pendentes: ${pending}`;
+            confirmButton.disabled = pending === 0;
+            rows.innerHTML = result.map((row) => {
+                const time = new Date(row.chegada_em).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
+                const edit = row.conferida_em ? "" : `<button type="button" class="btn btn-muted" data-correct="${escapeHtml(row.id)}">Corrigir</button>`;
+                return `<tr><td>${time}</td><td>${Number(row.sacas)}</td><td>${row.conferida_em ? "Conferida" : "Pendente"}</td><td>${edit}</td></tr>`;
+            }).join("");
+        } catch (error) {
+            if (version === request) status.textContent = error.message || "Falha ao consultar chegadas.";
+        }
+    }
+
+    async function save(action) {
+        if (saving) return;
+        saving = true;
+        panel.inert = true;
+        try {
+            await action();
+        } catch (error) {
+            toast(error.message || "Falha ao salvar o movimento de sacas.");
+        } finally {
+            await refresh();
+            panel.inert = false;
+            saving = false;
+        }
+    }
+
+    dia.addEventListener("change", refresh);
+    empresa.addEventListener("change", refresh);
+    rows.addEventListener("click", (event) => {
+        const id = event.target.closest("[data-correct]")?.dataset.correct;
+        const row = arrivals.find((item) => item.id === id);
+        if (!row || row.conferida_em) return;
+        const input = window.prompt("Quantidade correta de sacas nesta chegada", String(row.sacas));
+        if (input === null) return;
+        const count = Number(input);
+        if (!Number.isSafeInteger(count) || count < 1) return toast("Informe uma quantidade inteira positiva.");
+        save(() => window.rmsSupabase.saveSackArrival({
+            p_dia: dia.value, p_empresa: empresa.value, p_id: id, p_sacas: count, p_anterior: row.sacas
+        }));
+    });
+    form.addEventListener("submit", (event) => {
+        event.preventDefault();
+        const confirming = event.submitter === confirmButton;
+        const field = confirming ? pacotes : sacas;
+        if (!Number.isSafeInteger(field.valueAsNumber) || field.valueAsNumber < 1) {
+            toast(confirming ? "Informe o total de pacotes conferidos." : "Informe as sacas desta chegada.");
+            field.focus();
+            return;
+        }
+        const params = { p_dia: dia.value, p_empresa: empresa.value };
+        save(async () => {
+            if (confirming) {
+                const pending = arrivals.filter((row) => !row.conferida_em);
+                const entry = await window.rmsSupabase.confirmSackArrivals({
+                    ...params, p_pendentes: Object.fromEntries(pending.map((row) => [row.id, row.sacas])),
+                    p_pacotes: field.valueAsNumber
+                });
+                state.entradasGalpao.push(entry);
+                renderWarehouse();
+                toast("Conferência concluída. Pacotes adicionados ao estoque.");
+            } else {
+                // Repete o mesmo identificador se a resposta da gravação se perder.
+                const key = JSON.stringify([dia.value, empresa.value, field.valueAsNumber]);
+                if (key !== arrivalKey) {
+                    arrivalId = crypto.randomUUID();
+                    arrivalKey = key;
+                }
+                await window.rmsSupabase.saveSackArrival({
+                    ...params, p_id: arrivalId, p_sacas: field.valueAsNumber, p_anterior: null
+                });
+                arrivalKey = "";
+                sacas.value = "";
+                toast("Chegada registrada.");
+            }
+        });
+    });
+}
+
 function setupForms() {
     const loginForm = document.querySelector("#loginForm");
     if (loginForm) {
@@ -2726,6 +2836,7 @@ function renderPage() {
     if (!ensureLogged(page)) return;
     renderShell(page);
     setupForms();
+    setupSackArrivals();
     setupReportCompanyFilter(page);
     setupActions();
     fillDriverSelects();
