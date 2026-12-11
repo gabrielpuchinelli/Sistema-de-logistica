@@ -2540,10 +2540,19 @@ function setupForms() {
 }
 
 function setupActions() {
-    document.addEventListener("click", (event) => {
-        if (event.target.closest("[data-logout]")) {
-            window.rmsSupabase.signOut();
-            window.location.href = "index.html";
+    document.addEventListener("click", async (event) => {
+        const logoutButton = event.target.closest("[data-logout]");
+        if (logoutButton) {
+            if (logoutButton.disabled) return;
+            logoutButton.disabled = true;
+            try {
+                const { error } = await window.rmsSupabase.signOut();
+                if (error) throw error;
+                window.location.replace("index.html");
+            } catch {
+                logoutButton.disabled = false;
+                toast("Não foi possível sair. Tente novamente.");
+            }
             return;
         }
 
